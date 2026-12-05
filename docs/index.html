@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8f8f4">
+<meta name="description" content="D33 AI client education. Follow twelve interactive 3D lessons from a single neuron to a transformer, a trained language model and generative AI.">
+<title>Neural Atlas · Modern AI in 3D</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#lesson">Skip to experiment</a>
+<header class="mast">
+ <div class="wrap nav-inner">
+  <a class="brand" href="#network" aria-label="Neural Atlas home"><img src="icon.svg" width="35" height="36" alt=""><span>Neural Atlas</span></a>
+  <span class="brand-credit">D33 AI</span>
+  <nav class="top-actions" aria-label="Guide resources"><button id="index-button" class="index-button"><i data-icon="book"></i><span>Course index</span></button><span class="tiny-divider"></span><button class="icon-button" id="help" aria-label="How to use this guide" title="How to use this guide"><i data-icon="help"></i></button></nav>
+ </div>
+</header>
+<main class="wrap">
+ <section class="hero" aria-label="Field guide introduction">
+   <div class="hero-copy"><div class="kicker hero-kicker"><span class="rule"></span>D33 AI client education · Foundations of deep learning</div><div class="hero-quote">Attention Is All You Need</div><h1>Modern AI, <em>in 3D.</em></h1><p>A visual learner’s view of the math and structures that make up modern AI.</p></div>
+   <img class="terrain" src="course-art.png" alt="" width="1280" height="540">
+ </section>
+ <section class="course-map" aria-label="Course chapters">
+   <div class="course-top"><h2>Your learning journey</h2><span id="journey-progress"></span></div>
+   <nav id="chapters" aria-label="Choose a chapter"></nav>
+   <div class="chapter-picker"><label for="chapter-select">Chapter</label><select id="chapter-select"></select></div>
+ </section>
+ <div class="tab-frame"><nav id="tabs" role="tablist" aria-label="AI concepts"></nav></div>
+ <section id="lesson" class="lesson" role="tabpanel" tabindex="-1">
+  <div class="lesson-heading"><div><div class="metadata"><span id="paper-number"></span><b></b><span id="lesson-year"></span></div><h2 id="lesson-title"></h2></div><a id="paper-link" class="paper-cta" target="_blank" rel="noopener noreferrer"><i data-icon="document"></i><span id="source-label">Source</span><i class="external" data-icon="external"></i></a></div>
+  <p class="lesson-bridge" id="lesson-bridge"></p>
+  <div class="lab-grid">
+   <div class="stage-card" id="stage-card">
+    <div class="stage-head"><span class="stage-title"><i data-icon="cube"></i><span id="scene-name"></span></span><span class="live-chip" id="live-chip"><b></b><span id="live-text">Live</span></span></div>
+    <div class="stage-world"><canvas id="stage" tabindex="0" aria-describedby="insight" aria-label="Interactive 3D simulation. Drag or use arrow keys to orbit, plus and minus to zoom."></canvas></div>
+    <div class="legend" id="legend"></div>
+    <div class="stage-toolbar"><button class="stage-play" id="play"><i data-icon="pause"></i><span>Pause</span></button><button id="run-sequence" class="sequence-button" hidden></button><span class="orbit-hint"><i data-icon="orbit"></i>Drag to orbit</span><div class="view-tools"><button id="zoom-out" aria-label="Zoom out" title="Zoom out"><i data-icon="minus"></i></button><button id="zoom-in" aria-label="Zoom in" title="Zoom in"><i data-icon="plus"></i></button><button id="reset-view" aria-label="Reset camera" title="Reset camera"><i data-icon="reset"></i></button><button id="expand" aria-label="Expand simulation" title="Expand simulation"><i data-icon="expand"></i></button></div></div>
+    <section class="scene-caption" aria-label="Scene explanation">
+      <div class="caption-bar">
+        <div class="caption-label"><i data-icon="idea"></i><span id="caption-label">What you’re seeing</span></div>
+        <button id="start-guide" class="guide-start" aria-label="Walk me through it"><i data-icon="book"></i><span class="guide-long">Walk me through it</span><span class="guide-short">Walkthrough</span></button>
+        <div class="guide-nav" id="guide-nav" hidden><button id="guide-back">Back</button><button id="guide-next">Next step</button><button id="guide-close" aria-label="Close walkthrough" title="Close walkthrough"><i data-icon="close"></i></button></div>
+      </div>
+      <div class="caption-content" aria-live="polite" aria-atomic="true"><h3 id="guide-title" hidden></h3><p id="insight"></p></div>
+    </section>
+   </div>
+   <aside class="side-panel" aria-label="Explanation and experiment controls">
+     <div class="panel-section"><div class="section-label"><i data-icon="idea"></i>The idea</div><p id="description"></p></div>
+     <div class="panel-section controls-section"><div class="control-heading"><div class="section-label"><i data-icon="sliders"></i>Change the scene</div><button id="reset-params" aria-label="Reset parameters" title="Reset parameters"><i data-icon="reset"></i></button></div><div id="controls"></div></div>
+     <div class="metrics" id="metrics"></div>
+     <div class="experiment-prompt"><div class="section-label"><i data-icon="flask"></i>Try it yourself</div><p id="experiment"></p></div>
+   </aside>
+  </div>
+  <div class="notes-grid">
+   <section class="math-card"><div class="section-label"><i data-icon="function"></i>Inside the math</div><p id="formula"></p><p id="formula-note"></p></section>
+   <details class="check"><summary><span><small>Check your intuition</small><strong id="question"></strong></span><i data-icon="chevronDown"></i></summary><p id="answer"></p></details>
+  </div>
+  <div class="next-row"><div><span class="kicker">Coming up</span><strong id="next-title"></strong></div><div class="lesson-actions"><button id="prev">Previous</button><button id="next">Complete &amp; continue</button></div></div>
+ </section>
+</main>
+<footer><div class="wrap"><span>Neural Atlas <b>/</b> D33 AI</span><a href="https://github.com/D33Ai/modern-ai-papers-in-3d-a-visual-guide" target="_blank" rel="noopener noreferrer">View source on GitHub</a><button id="footer-index">Course index</button></div></footer>
+<dialog id="resource-dialog"><div class="dialog-top"><h2 id="dialog-title"></h2><button class="icon-button" id="close-dialog" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="dialog-content"></div></dialog>
+<noscript>This guide requires JavaScript to run its interactive simulations.</noscript>
+</body></html>
