@@ -42,7 +42,7 @@ const mapPoint = ([motion,outdoors,gear]) =>
 const lerp = (a,b,t) => a.map((v,i) => v+(b[i]-v)*t)
 const list = values => '[' + values.join(', ') + ']'
 
-function drawMap(scene, token, nearest) {
+function drawMap(scene, token, nearest, progress) {
   const small = scene.width < 500
   const axisColor = '#737993'
   for (const k of [0,2,4,6,8,10]) {
@@ -51,7 +51,7 @@ function drawMap(scene, token, nearest) {
   }
   for (const [end,name,offset] of [
     [[10,0,0], 'Motion', [3,12]],
-    [[0,10,0], 'Outdoors', [-12,-8]],
+    [[0,10,0], 'Outdoors', [small?10:-12,-9]],
     [[0,0,10], 'Gear', [-8,8]]
   ]) {
     scene.line([origin,mapPoint(end)], '#AEABBF', 1.4, {arrowEnd:true,arrowSize:5})
@@ -59,8 +59,25 @@ function drawMap(scene, token, nearest) {
   }
   const point = mapPoint(token.vector)
   const floor = mapPoint([token.vector[0],0,token.vector[2]])
-  scene.line([floor, point],coral,1.3,{dashed:true,alpha:0.75})
-  scene.sphere(floor,0.055,coral)
+  const [x,y,z] = token.vector
+  // The path follows the three entries in order on an equal-scale grid.
+  const route = [origin, mapPoint([x,0,0]), mapPoint([x,y,0]), point]
+  const lengths = [x,y,z].map(n => n / (x+y+z))
+  let start = 0
+  for (let i = 0; i < 3; i++) {
+    const a = route[i], b = route[i+1]
+    const fraction = (progress - start) / lengths[i]
+    scene.line([a,b],coral,1.5,{alpha:.57})
+    if (fraction > 0) {
+      const head = lerp(a,b,Math.min(fraction,1))
+      scene.line([a,head],coral,2.3,{alpha:.94})
+      if (fraction < 1) scene.sphere(head,.09,'#FFE2C6',{glow:4})
+    }
+    scene.sphere(a,.045,coral)
+    start += lengths[i]
+  }
+  scene.line([floor, point],neutral,1,{dashed:true,alpha:.7})
+  scene.sphere(floor,.045,neutral)
   scene.line([point,mapPoint(nearest.vector)],mint,2.5)
   for (const entry of vocabulary) {
     const active = entry === token, near = entry === nearest
@@ -121,16 +138,22 @@ export const tokens = {
       const y = top - i*1.22
       const edge = selected ? coral : neutral
       scene.box([x,y,-0.25],[2.42,0.85,0.42],selected?'#744A3F':'#38354D',{edge})
-      scene.label([x,y+0.07,0.06],entry.piece,{color:selected?'#FFE5D3':'#CCBEDF',size:small?12:15,weight:650,background:selected?'#674338':'#353147'})
-      scene.label([x,y-0.25,0.06],'ID '+id,{color:selected?'#FFC394':'#B7AFC9',size:small?10:11,offsetY:4})
+      const title = small ? entry.piece+' · '+id : entry.piece
+      scene.label([x,y+(small?0:.07),.06],title,{color:selected?'#FFE5D3':'#CCBEDF',size:small?10:15,weight:650,background:selected?'#674338':'#353147'})
+      if (!small) scene.label([x,y-.25,.06],'ID '+id,{color:selected?'#FFC394':'#B7AFC9',size:11,offsetY:4})
+    })
+    scene.label([x,-1.57,0], 'Row '+token.id+' → '+list(token.vector), {
+      size:small?10:13,color:'#FFD8B9',weight:600,background:'#342831'
     })
     const y = top-index*1.22
     const source = [x+1.20,y,-.25]
-    const end = mapPoint(token.vector)
-    const elbow = [-.68,y,-.25]
-    scene.line([source,elbow,end],coral,1.5,{alpha:.65})
-    const t = (time*.55)%1
-    scene.sphere(t<.35?lerp(source,elbow,t/.35):lerp(elbow,end,(t-.35)/.65),.065,'#FFDEC4',{glow:3})
-    drawMap(scene,token,nearest)
+    const elbow = [-.63,y,-.25]
+    scene.line([source,elbow,origin],coral,1.4,{dashed:[3,4],alpha:.7})
+    const t = (time*.27+.13)%1
+    if (t < .27) {
+      const bead = t < .11 ? lerp(source,elbow,t/.11) : lerp(elbow,origin,(t-.11)/.16)
+      scene.sphere(bead,.085,'#FFDEC4',{glow:3})
+    }
+    drawMap(scene,token,nearest,Math.min(1,(t-.27)/.57))
   }
 }

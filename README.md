@@ -2,33 +2,43 @@
 
 **D33 AI client education · Foundations of deep learning**
 
-A visual learner’s view of the math and structures that make up modern AI. Neural Atlas is a self-guided, browser-based course for people who want to understand a language model from the inside. You can begin with everyday questions, rotate a working 3D diagram, change one setting and watch the numbers respond.
+A visual learner’s view of the math and structures that make up modern AI. Follow a piece of text as it becomes numbers, picks up meaning from nearby words and changes a model’s prediction. Each step pairs a research source with a 3D experiment you can rotate and change in your browser.
 
-## Take the journey
+## Inside the deck
 
-The twelve lessons form four chapters. Start with a surf-session rating you can calculate by hand and build toward a language model that assigns odds to possible next words.
+The first 12 slides each explore one idea from the research. Try the three worked examples on a slide, then change one control yourself and see whether the result matches your prediction. Slide 13 compares language, vision and world models. Look at what each takes in, what it predicts and where you would use it.
 
-| Chapter | Lessons | What you can see |
-| --- | --- | --- |
-| Build a network | Neural networks, ResNet, tokens and embeddings | Two surf conditions become a rating. A shortcut preserves an original signal. A piece of a word turns into a list of numbers. |
-| Give words context | Self-attention, inside a transformer, BERT | Words exchange information. A transformer ranks continuations. A missing word changes when the rest of its sentence appears. |
-| Teach a language model | Next-token training, scaling laws, few-shot learning | Each wrong guess changes a model’s scores. More text can improve prediction. Examples in the prompt narrow the possible answers. |
-| Adapt and generate | LoRA, human feedback, diffusion | A few reusable patterns can specialize a model. Human preferences shift its answers. Random dots can form a knot. |
-
-### Eight landmark papers
-
-| Paper | A question you can test |
+| Experiment | Try asking |
 | --- | --- |
-| [Deep Residual Learning for Image Recognition](https://arxiv.org/abs/1512.03385) | If a layer adds nothing, where does the original signal go? |
-| [Attention Is All You Need](https://arxiv.org/abs/1706.03762) | In “The surfer rides waves,” which words carry the most information into “rides”? |
-| [BERT](https://arxiv.org/abs/1810.04805) | How does a missing word change when you reveal the rest of its sentence? |
-| [Scaling Laws for Neural Language Models](https://arxiv.org/abs/2001.08361) | When is more training text worth more than a larger model? |
-| [Language Models Are Few-Shot Learners](https://arxiv.org/abs/2005.14165) | If 1 becomes 2, how many rules fit? Which second example settles it? |
-| [Denoising Diffusion Probabilistic Models](https://arxiv.org/abs/2006.11239) | How can different starting clouds of random points form the same knot? |
-| [LoRA](https://arxiv.org/abs/2106.09685) | How much of a change can you describe with a few reusable patterns? |
-| [Training Language Models to Follow Instructions with Human Feedback](https://arxiv.org/abs/2203.02155) | How far does a model shift when a person prefers one answer over another? |
+| Neural network | If the waves get higher, which signals reach a surfer’s predicted rating? |
+| Residual connections | If one layer adds nothing, where does the original signal go? |
+| Tokens and embeddings | What do “skateboard” and “surfboard” share when they become numbers? |
+| Self-attention | In “The surfer rides waves,” which words carry information into “rides”? |
+| Inside a transformer | At the word “waves,” which earlier words can affect the next guess? |
+| Fill in a missing word | What changes when you reveal the words on both sides of a blank? |
+| Next-token training | As the model learns from a drink diary, what happens to its odds for coffee at breakfast? |
+| Scaling laws | When does adding more text help more than enlarging the model? |
+| Few-shot learning | If 1 becomes 2, how many rules fit? Which second example settles it? |
+| Low-rank adaptation | How much of a change can a few reusable patterns describe? |
+| Human feedback | How far do the odds shift when someone prefers one reply over another? |
+| Diffusion | How do different clouds of random points end up on the same knot? |
 
-Select **Walkthrough** or **Walk me through it** to see three worked examples. Choose a setting yourself to explore. Drag to orbit, pinch or use the zoom buttons to look closer. Read the equation and open the intuition question when you want to connect a visual change with its cause.
+### One surf scene, five model families
+
+The last slide lets you change one detail and compare the input and output. A large language model and a small language model caption a written surf report. A large vision model marks the board or the rider when you move the point prompt. A vision-language model answers a question about the board’s color using the image. A world model shows how the rider’s next position might change with their action. A model can belong to several of these groups because the labels describe different things, including size, type of input and task.
+
+## Original research
+
+| Research source | What it contributes |
+| --- | --- |
+| [Deep Residual Learning for Image Recognition](https://arxiv.org/abs/1512.03385) | A route for carrying an input through a layer while the layer learns a correction. |
+| [Attention Is All You Need](https://arxiv.org/abs/1706.03762) | The transformer and its attention mechanism for mixing information across tokens. |
+| [BERT](https://arxiv.org/abs/1810.04805) | Learning to recover a masked word from text on both sides. |
+| [Scaling Laws for Neural Language Models](https://arxiv.org/abs/2001.08361) | Measurements relating training data and model size to prediction loss. |
+| [Language Models Are Few-Shot Learners](https://arxiv.org/abs/2005.14165) | Using examples in a prompt to specify a task. |
+| [Denoising Diffusion Probabilistic Models](https://arxiv.org/abs/2006.11239) | Generating samples by repeatedly denoising. |
+| [LoRA](https://arxiv.org/abs/2106.09685) | Learning a small, structured update to a model’s weights. |
+| [Training Language Models to Follow Instructions with Human Feedback](https://arxiv.org/abs/2203.02155) | Using people’s preferences to steer a model’s responses. |
 
 ## Run locally
 
@@ -42,7 +52,7 @@ Open [the local guide](http://127.0.0.1:8000/). The HTML, JavaScript modules, ar
 
 ## Check the examples
 
-With Node.js 22.7 or newer, run the walkthrough and numerical checks from the project directory.
+With Node.js 22.7 or newer, check the slide sequence, guided examples and numerical results from the project directory.
 
 ```sh
 node tests/check-lessons.mjs
@@ -59,8 +69,10 @@ The scaling surface evaluates a fit to the authors’ measurements. The diffusio
 ## Project layout
 
 - `docs/index.html` is the entry point.
-- `docs/course.js` defines the chapter sequence and the question that introduces each lesson.
+- `docs/course.js` sets the order of the twelve experiments.
 - `docs/app.js` handles lessons, controls, guided examples and navigation.
+- `docs/editorial.js` pairs each diagram with its research source and the change to watch.
+- `docs/families.js` implements the five-family comparison on the last slide.
 - `docs/engine.js` projects and renders labeled 3D geometry on a browser canvas.
 - `docs/labs/` contains the numerical models and their scene definitions.
 - `docs/style.css` defines the desktop and mobile layouts.

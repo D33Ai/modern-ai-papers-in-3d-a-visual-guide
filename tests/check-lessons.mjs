@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
-import { chapters, labs as journey } from '../docs/course.js';
+import { labs as slides } from '../docs/course.js';
+import { editorial } from '../docs/editorial.js';
+import { example, families } from '../docs/families.js';
 import { resnet, attention } from '../docs/labs/early.js';
 import { diffusion, lora } from '../docs/labs/later.js';
 
@@ -14,8 +16,34 @@ for (const name of files) {
 
 assert.equal(new Set(lessons.map(lab => lab.id)).size, lessons.length);
 assert.equal(lessons.length, 12, 'Expected twelve distinct course lessons');
-assert.equal(chapters.length, 4);
-assert.deepEqual(journey.map(lab => lab.id).sort(), lessons.map(lab => lab.id).sort());
+assert.deepEqual(slides.map(lab => lab.id).sort(), lessons.map(lab => lab.id).sort());
+assert.deepEqual(Object.keys(editorial).sort(), slides.map(lab => lab.id).sort());
+for (const lab of slides) {
+  const { headline, cue, sourceNote, runLabel } = editorial[lab.id];
+  for (const text of [headline, cue, sourceNote, runLabel, lab.paper]) {
+    assert.ok(text?.trim(), 'Missing slide information for ' + lab.id);
+  }
+}
+
+// Exercise the coordinates passed to the 3D renderer in compact and wide layouts.
+function checkGeometry(lab, state, width) {
+  let points = 0;
+  function point(p) {
+    assert.ok(p.length === 3 && p.every(Number.isFinite), lab.id + ' scene coordinate');
+    points++;
+  }
+  const scene = {
+    width,
+    label: point,
+    sphere: point,
+    box(center, dimensions) { point(center); point(dimensions); },
+    line(path) { path.forEach(point); },
+    poly(path) { path.forEach(point); }
+  };
+  lab.draw(scene, state, 1);
+  assert.ok(points > 0, lab.id + ' should draw geometry');
+}
+
 let examples = 0;
 for (const lab of lessons) {
   assert.equal(lab.guide.length, 3, lab.id + ' needs three walkthrough stops');
@@ -39,6 +67,8 @@ for (const lab of lessons) {
       assert.doesNotMatch(String(value), /NaN|Infinity|undefined/, title);
     }
     assert.ok(lab.insight(stop.state).trim(), title);
+    checkGeometry(lab, stop.state, 360);
+    checkGeometry(lab, stop.state, 1000);
     examples += 1;
   }
 }
@@ -70,4 +100,18 @@ assert.equal(numberAt(lora, { rank: 4, view: 'update' }, 1), 0);
 for (const seed of ['19', '42', '73']) {
   assert.equal(numberAt(diffusion, { step: 32, seed }, 1), 0);
 }
-console.log(`Checked ${lessons.length} lessons, ${examples} walkthrough states and numerical examples.`);
+assert.deepEqual(families.map(f => f.code), ['LLM', 'SLM', 'LVM', 'VLM', 'World']);
+let comparisons = 0;
+for (const family of families) {
+  assert.ok(family.model.trim());
+  assert.equal(family.options.length, 2);
+  const outputs = new Set();
+  for (const index of family.options.keys()) {
+    const result = example(family, index);
+    assert.ok(result.input.trim() && result.output.trim() && result.caption.trim());
+    outputs.add(result.output);
+    comparisons++;
+  }
+  assert.equal(outputs.size, 2, 'Changing the example should affect ' + family.name);
+}
+console.log(`Checked ${lessons.length} experiments, ${examples} worked settings at two scene widths, and ${comparisons} model-family comparisons.`);

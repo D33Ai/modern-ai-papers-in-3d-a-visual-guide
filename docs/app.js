@@ -1,6 +1,8 @@
 import { Stage } from './engine.js';
 import { icon } from './icons.js';
-import { chapters, labs, bridges, chapterFor } from './course.js';
+import { labs } from './course.js';
+import { editorial } from './editorial.js';
+import { mountFamilies } from './families.js';
 
 const byId = id => document.getElementById(id);
 const number = n => String(n).padStart(2,'0');
@@ -15,7 +17,8 @@ function populateIcons(parent = document) {
 }
 populateIcons();
 
-const tabList = byId('tabs');
+const slides = [...labs.map(lab => ({ id: lab.id, name: lab.short })), { id: 'families', name: 'Model families' }];
+const comparisonIndex = labs.length;
 const dialog = byId('resource-dialog');
 const canvas = byId('stage');
 const stage = new Stage(canvas);
@@ -30,11 +33,16 @@ const saved = loadProgress();
 const completed = new Set(Array.isArray(saved.completed) ? saved.completed.filter(id => labs.some(l => l.id === id)) : []);
 let selected = 0;
 function saveProgress() {
-  try { localStorage.setItem(courseKey,JSON.stringify({completed:[...completed],last:labs[selected].id})); }
+  try { localStorage.setItem(courseKey,JSON.stringify({completed:[...completed],last:slides[selected].id})); }
   catch { /* The course also works without persistent browser storage. */ }
 }
 function updateProgress() {
-  byId('journey-progress').textContent = completed.size + ' of ' + labs.length + ' lessons complete';
+  const items = [...byId('deck-track').children];
+  items.forEach((el,i) => {
+    el.classList.toggle('current', i === selected);
+    el.classList.toggle('done', completed.has(slides[i].id));
+  });
+  byId('deck-progress').textContent = 'Slide ' + (selected + 1) + ' of ' + slides.length + '. ' + completed.size + ' of 12 lessons complete.';
 }
 
 let playing = !reduced.matches;
@@ -46,10 +54,11 @@ let expanded = false;
 let guideStep = -1;
 let sequenceRunning = false;
 let stepClock = 0;
+let familiesMounted = false;
 
 function renderFrame(stamp) {
   frame = null;
-  if (document.hidden || !visible || dialog.open) { last = 0; return; }
+  if (selected === comparisonIndex || document.hidden || !visible || dialog.open) { last = 0; return; }
   if (playing && !stage.dirty && last && stamp - last < 1000 / 32) { schedule(); return; }
   if (last && playing) {
     const dt = (stamp - last) / 1000;
@@ -61,7 +70,7 @@ function renderFrame(stamp) {
   if (playing) schedule();
 }
 function schedule() {
-  if (frame === null && visible && !document.hidden && !dialog.open) frame = requestAnimationFrame(renderFrame);
+  if (frame === null && selected !== comparisonIndex && visible && !document.hidden && !dialog.open) frame = requestAnimationFrame(renderFrame);
 }
 stage.requestRender = schedule;
 if ('IntersectionObserver' in window) {
@@ -92,7 +101,7 @@ function setExpanded(value) {
   button.title = value ? 'Close expanded view' : 'Expand simulation';
   button.setAttribute('aria-label', button.title);
   button.setAttribute('aria-expanded',String(value));
-  document.querySelectorAll('.mast,.hero,.course-map,.tab-frame,.lesson-heading,.lesson-bridge,.side-panel,.notes-grid,.check,.next-row,footer,.skip').forEach(el => { el.inert = value; });
+  document.querySelectorAll('.mast,.hero,.course-map,.lesson-heading,.mobile-details-nav,.side-panel,.notes-grid,.evidence-panel,.next-row,footer,.skip').forEach(el => { el.inert = value; });
   if (value) canvas.focus({preventScroll:true}); else button.focus({preventScroll:true});
   stage.invalidate();
 }
@@ -223,10 +232,12 @@ byId('guide-back').onclick = () => showGuideStep(guideStep-1);
 byId('guide-close').onclick = () => showGuideStep(-1);
 
 function updateRunButton() {
-  const sequence = labs[selected].sequence;
-  byId('run-sequence').hidden = !sequence;
-  byId('stage-card').classList.toggle('has-sequence',Boolean(sequence));
-  byId('run-sequence').textContent = sequenceRunning ? 'Stop run' : sequence?.label || '';
+  if (selected === comparisonIndex) return;
+  const button = byId('run-demo');
+  const label = sequenceRunning ? 'Stop demo' : editorial[labs[selected].id].runLabel;
+  button.innerHTML = icon(sequenceRunning ? 'pause' : 'play');
+  button.append(make('span','',label));
+  button.setAttribute('aria-pressed',String(sequenceRunning));
   document.querySelector('.caption-content').setAttribute('aria-live',sequenceRunning ? 'off' : 'polite');
 }
 function endSequence() {
@@ -235,164 +246,178 @@ function endSequence() {
   stepClock = 0;
   updateRunButton();
 }
+function applyDemoStop(index) {
+  const stop = labs[selected].guide[index];
+  guideStep = index;
+  Object.assign(states[selected],stop.state);
+  buildControls();
+  updateReadout();
+}
 function advanceSequence(dt) {
   const lab = labs[selected];
-  stepClock += dt;
-  if (stepClock < lab.sequence.secondsPerStep) return;
-  const steps = Math.floor(stepClock / lab.sequence.secondsPerStep);
-  stepClock -= steps * lab.sequence.secondsPerStep;
-  const c = lab.controls.find(c => c.key === lab.sequence.key);
-  const value = Math.min(c.max, states[selected][c.key] + steps * c.step);
-  states[selected][c.key] = value;
-  const input = byId('param-' + c.key);
+  stepClock += Math.min(dt,0.2);
+  if (!lab.sequence) {
+    // Keep each worked example on screen long enough to see the change and read the caption.
+    const dwell = Math.max(4.2,lab.guide[guideStep].body.split(/\s+/).length / 4.5);
+    if (stepClock < dwell) return;
+    stepClock = 0;
+    if (guideStep+1 < lab.guide.length) applyDemoStop(guideStep+1);
+    else { endSequence(); updateCaption(); }
+    return;
+  }
+  const { secondsPerStep, key } = lab.sequence;
+  if (stepClock < secondsPerStep) return;
+  const ticks = Math.floor(stepClock / secondsPerStep);
+  stepClock -= ticks * secondsPerStep;
+  const c = lab.controls.find(control => control.key === key);
+  const value = Math.min(c.max, states[selected][key] + ticks * c.step);
+  states[selected][key] = value;
+  const input = byId('param-' + key);
   input.value = value;
   displaySlider(input,c);
   if (value === c.max) endSequence();
   updateReadout();
 }
-byId('run-sequence').onclick = () => {
-  if (sequenceRunning) { endSequence(); return; }
+byId('run-demo').onclick = () => {
+  if (sequenceRunning) {
+    endSequence(); updateCaption(); return;
+  }
   const lab = labs[selected];
-  const c = lab.controls.find(c => c.key === lab.sequence.key);
-  states[selected][c.key] = c.min;
-  stepClock = 0;
-  guideStep = -1;
+  stepClock = 0; last = 0; elapsed = 0;
   sequenceRunning = true;
-  last = 0;
-  updateRunButton(); buildControls(); updateReadout();
+  if (lab.sequence) {
+    guideStep = -1;
+    const c = lab.controls.find(control => control.key === lab.sequence.key);
+    states[selected][c.key] = c.min;
+    buildControls(); updateReadout();
+  } else {
+    applyDemoStop(0);
+  }
+  updateRunButton();
   if (!playing) togglePlayback();
+  schedule();
 };
 
-function pick(index,{scroll=false}={}) {
-  if (index < 0 || index >= labs.length) return;
+function selectPanel(panel) {
+  byId('lesson').dataset.mobilePanel = panel;
+  document.querySelectorAll('.mobile-details-nav button').forEach(button => {
+    button.setAttribute('aria-pressed',String(button.dataset.panel === panel));
+  });
+}
+document.querySelectorAll('.mobile-details-nav button').forEach(button => {
+  button.onclick = () => selectPanel(button.dataset.panel);
+});
+
+function pick(index) {
+  if (index < 0 || index >= slides.length) return;
   endSequence();
+  if (expanded) setExpanded(false);
   selected = index;
-  guideStep = -1;
-  const lab = labs[index];
-  elapsed = 0; last = 0;
-  const chapter = chapterFor(lab);
-  [...byId('chapters').children].forEach((button,i) => button.setAttribute('aria-pressed',String(i===chapter)));
-  byId('chapter-select').value = chapter;
-  for(const [i, tab] of [...tabList.children].entries()) {
-    tab.hidden = chapterFor(labs[i]) !== chapter;
-    tab.setAttribute('aria-selected',String(i===index));
-    tab.tabIndex = i===index ? 0 : -1;
-  }
-  byId('lesson-bridge').textContent = bridges[lab.id];
+  guideStep = -1; elapsed = 0; last = 0;
+  const comparing = index === comparisonIndex;
+  document.body.dataset.slide = slides[index].id;
+  document.body.dataset.mode = comparing ? 'comparison' : 'lesson';
+  byId('lesson').hidden = comparing;
+  byId('comparison').hidden = !comparing;
+  byId('slide-select').value = slides[index].id;
+  byId('prev-slide').disabled = index === 0;
+  byId('next-slide').disabled = comparing;
+  document.title = slides[index].name + ' · Neural Atlas';
   updateProgress(); saveProgress();
-  byId('lesson').setAttribute('aria-labelledby','tab-'+lab.id);
-  byId('paper-number').textContent = 'Lesson ' + number(index+1) + ' / ' + labs.length;
+  if (comparing) {
+    if (!familiesMounted) { mountFamilies(byId('comparison')); familiesMounted = true; }
+    return;
+  }
+  const lab = labs[index], copy = editorial[lab.id];
+  byId('paper-number').textContent = 'Slide ' + number(index+1) + ' / ' + slides.length + ' · ' + lab.short;
   byId('lesson-year').textContent = lab.year;
-  byId('lesson-title').textContent = lab.title;
-  byId('scene-name').textContent = lab.sceneTitle;
+  byId('lesson-title').textContent = copy.headline;
+  byId('scene-name').textContent = copy.cue;
   canvas.setAttribute('aria-label', lab.sceneTitle + '. Drag or use arrow keys to orbit. Use plus and minus to zoom. A description and numerical results follow.');
-  const link = byId('paper-link');
-  link.href = lab.sourceUrl || 'https://arxiv.org/abs/' + lab.arxiv;
+  const url = lab.sourceUrl || 'https://arxiv.org/abs/' + lab.arxiv;
+  for (const id of ['source-title','paper-link']) {
+    const link = byId(id);
+    link.href = url;
+    link.title = lab.paper + ' · ' + lab.authors;
+    link.setAttribute('aria-label','Read ' + lab.paper + ' (opens in a new tab)');
+  }
+  byId('source-title').textContent = lab.paper;
+  byId('evidence-title').textContent = lab.paper;
+  byId('evidence-authors').textContent = lab.authors + ' · ' + lab.year;
+  byId('source-note').textContent = copy.sourceNote;
+  byId('publication-label').textContent = lab.id === 'network' ? 'The textbook' : 'The paper';
   byId('source-label').textContent = lab.id === 'network' ? 'Read the chapter' : 'Read the paper';
-  link.title = lab.paper + ' · ' + lab.authors;
-  link.setAttribute('aria-label','Read ' + lab.paper + ' (opens in a new tab)');
   for(const [id,field] of [['description','description'],['experiment','experiment'],['formula','formula'],['formula-note','formulaNote'],['question','question'],['answer','answer']]) byId(id).textContent = lab[field];
   byId('legend').replaceChildren(...lab.legend.map(([text,color]) => {
     const item=make('span'), swatch=make('b'); swatch.style.background=color; item.append(swatch,document.createTextNode(text)); return item;
   }));
   document.querySelector('.check').open = false;
-  const finalLesson = index === labs.length - 1;
   byId('prev').hidden = index === 0;
-  byId('next-title').textContent = finalLesson ? 'From a signal to a sentence' : labs[index+1].title;
-  byId('next').textContent = finalLesson ? 'See course recap' : completed.has(lab.id) ? 'Continue' : 'Complete & continue';
-  document.querySelector('.next-row .kicker').textContent = finalLesson ? 'Course recap' : 'Coming up';
-  updateRunButton(); buildControls(); updateReadout(); stage.reset();
-  document.title = lab.short + ' · Neural Atlas';
-  const active = tabList.children[index];
-  if (tabList.scrollWidth > tabList.clientWidth) tabList.scrollLeft = active.offsetLeft - tabList.offsetLeft - (tabList.clientWidth - active.clientWidth)/2;
-  if (scroll) byId('lesson').scrollIntoView({behavior:reduced.matches?'instant':'smooth',block:'start'});
+  byId('next-title').textContent = slides[index+1].name;
+  byId('next').textContent = index+1 === comparisonIndex ? 'Compare model families' : 'Next slide';
+  updateRunButton(); buildControls(); updateReadout(); stage.reset(); schedule();
 }
-function navigate(i,options) {
-  if (location.hash !== '#'+labs[i].id) history.pushState(null,'','#'+labs[i].id);
-  pick(i,options);
+function navigate(index,{scroll=false}={}) {
+  if (index < 0 || index >= slides.length) return;
+  const hash = '#' + slides[index].id;
+  if (location.hash !== hash) history.pushState(null,'',hash);
+  pick(index);
+  if (scroll) {
+    byId('slide-select').focus({preventScroll:true});
+    document.querySelector('.course-map').scrollIntoView({block:'start',behavior:'instant'});
+  }
 }
-chapters.forEach((chapter,i) => {
-  const btn = make('button','chapter-button');
-  btn.append(make('small','','Chapter ' + number(i+1)), make('strong','',chapter.title));
-  btn.onclick = () => navigate(labs.indexOf(chapter.lessons[0]));
-  byId('chapters').append(btn);
-  byId('chapter-select').add(new Option(number(i+1)+' · '+chapter.title,i));
+function nextSlide(scroll=false) {
+  if (selected >= comparisonIndex) return;
+  completed.add(slides[selected].id);
+  navigate(selected+1,{scroll});
+}
+slides.forEach((slide,i) => {
+  byId('slide-select').add(new Option(number(i+1) + ' / ' + slides.length + ' · ' + slide.name,slide.id));
+  byId('deck-track').append(make('span'));
 });
-byId('chapter-select').onchange = e => navigate(labs.indexOf(chapters[Number(e.target.value)].lessons[0]));
-labs.forEach((lab,i) => {
-  const btn = make('button','tab');
-  btn.id = 'tab-'+lab.id; btn.setAttribute('role','tab'); btn.setAttribute('aria-controls','lesson');
-  btn.innerHTML = icon(lab.id); btn.append(make('span','',lab.short)); btn.onclick = () => navigate(i);
-  tabList.append(btn);
-});
-tabList.onkeydown = event => {
-  const group = chapters[chapterFor(labs[selected])].lessons;
-  const start = labs.indexOf(group[0]), count = group.length, within = selected-start;
-  const position = {ArrowRight:(within+1)%count,ArrowLeft:(within+count-1)%count,Home:0,End:count-1}[event.key];
-  const dest = position === undefined ? undefined : start + position;
-  if (dest===undefined) return;
-  event.preventDefault(); navigate(dest); tabList.children[dest].focus({preventScroll:true});
-};
+byId('slide-select').onchange = event => navigate(slides.findIndex(s => s.id === event.target.value));
+byId('prev-slide').onclick = () => navigate(selected-1);
+byId('next-slide').onclick = () => nextSlide();
+byId('prev').onclick = () => navigate(selected-1,{scroll:true});
+byId('next').onclick = () => nextSlide(true);
+
 function fromHash() {
   const id = location.hash.slice(1) || saved.last;
-  const index = labs.findIndex(l=>l.id===id);
+  const index = slides.findIndex(s => s.id === id);
   pick(index < 0 ? 0 : index);
 }
 window.addEventListener('hashchange',fromHash);
 document.querySelector('.skip').onclick = event => {
-  event.preventDefault(); byId('lesson').focus({preventScroll:true});
-  byId('lesson').scrollIntoView({block:'start',behavior:'instant'});
+  event.preventDefault();
+  const content = byId(selected === comparisonIndex ? 'comparison' : 'lesson');
+  content.focus({preventScroll:true});
+  content.scrollIntoView({block:'start',behavior:'instant'});
 };
-function goToLesson(index) {
-  navigate(index,{scroll:true});
-  byId('lesson').focus({preventScroll:true});
-}
-byId('prev').onclick = () => goToLesson(selected-1);
-byId('next').onclick = () => {
-  completed.add(labs[selected].id); updateProgress(); saveProgress();
-  if (selected < labs.length-1) goToLesson(selected+1);
-  else showRecap();
-};
-function showRecap() {
-  byId('dialog-title').textContent = 'From a signal to a sentence';
-  const list = make('dl','help-list');
-  for (const [title,body] of [
-    ['When you type','The model splits your text into tokens. Each token ID looks up a list of numbers. Position information helps the model keep track of word order.'],
-    ['As the model reads','Each transformer layer uses attention to mix information from earlier tokens. A small network reshapes that mixture, while shortcuts carry signals through the stack.'],
-    ['When a word appears','The final layer scores possible next tokens. The system picks one, adds it to the text, and repeats until it reaches a stopping condition. Different choices can give different replies.'],
-    ['Why the model can do this','Pretraining adjusts weights across many examples. A large language model (LLM) can reuse what it learns to write, summarize and answer questions. Training on preferences can further shape how it responds.']
-  ]) list.append(make('dt','',title),make('dd','',body));
-  const review = make('button','recap-review',completed.size < labs.length ? 'Go to first unfinished lesson' : 'Revisit the first lesson');
-  review.onclick = () => { dialog.close(); goToLesson(Math.max(0,labs.findIndex(l => !completed.has(l.id)))); };
-  list.append(review);
-  byId('dialog-content').replaceChildren(list); dialog.showModal();
-}
-
 function showIndex() {
-  byId('dialog-title').textContent = 'Course index';
+  byId('dialog-title').textContent = 'Slide index';
   const list = make('div','index-list');
-  labs.forEach((lab,i) => {
-    const chapter = chapters[chapterFor(lab)];
-    if (chapter.lessons[0] === lab) list.append(make('h3','index-chapter',chapter.title));
+  slides.forEach((slide,i) => {
     const entry = make('button','index-entry');
-    const symbol = make('span','entry-ico'); symbol.innerHTML = icon(lab.id);
+    if (i === selected) entry.setAttribute('aria-current','step');
+    const num = make('span','entry-ico',number(i+1));
     const details = make('span');
-    details.append(make('strong','',lab.title),make('span','entry-paper',lab.paper));
-    entry.append(symbol,details,make('span','dialog-year',lab.year));
-    entry.onclick = () => { dialog.close(); navigate(i,{scroll:true}); byId('lesson').focus({preventScroll:true}); };
+    details.append(make('strong','',slide.name),make('span','entry-paper',labs[i]?.paper || 'Language, vision and world models'));
+    entry.append(num,details,make('span','dialog-year',labs[i]?.year || 'Recap'));
+    entry.onclick = () => { dialog.close(); navigate(i,{scroll:true}); };
     list.append(entry);
   });
   byId('dialog-content').replaceChildren(list); dialog.showModal();
 }
+
 function showHelp() {
   byId('dialog-title').textContent = 'Using the field guide';
   const list = make('dl','help-list');
   for (const [title,detail] of [
-    ['Follow the journey','Start with one neuron, then move through four chapters. Complete & continue saves your place in this browser. Use the course index to jump to any of the twelve lessons.'],
-    ['Look around','Drag the scene to orbit. Pinch or use the plus and minus buttons to zoom. The circular reset returns you to the starting view.'],
-    ['Follow the scene','Choose “Walk me through it” to see three examples. Each step changes the actual simulation. Change a setting yourself at any time to return to exploring.'],
-    ['Try a prediction','Read “Try it yourself,” predict what will change, then test it. The caption describes your result. Open the question below the scene to check your intuition.'],
-    ['Use the keyboard','Move between focused tabs with the arrow keys. On the 3D canvas, arrow keys orbit, + and − zoom, Space pauses, and Home resets the camera. Escape closes the expanded view.']
+    ['Move through the slides','Use Next and Back to follow all twelve experiments. Slide 13 compares five AI model families. Use the numbered menu to jump anywhere. Your place is saved in this browser.'],
+    ['Run an experiment','Press the colored play button for a worked example. Run training updates the model one step at a time. Stop the demo or change a setting to explore at your own pace.'],
+    ['Read at your own pace','Choose Walkthrough to step through each change yourself. The caption explains what the moving shapes represent. On a phone, select Controls, The idea or Paper for more detail.'],
+    ['Look around','Drag the scene to rotate it. Pinch or use the zoom controls to look closer. On the 3D canvas the arrow keys rotate, + and − zoom, Space pauses and Home resets the view.']
   ]) list.append(make('dt','',title),make('dd','',detail));
   byId('dialog-content').replaceChildren(list); dialog.showModal();
 }

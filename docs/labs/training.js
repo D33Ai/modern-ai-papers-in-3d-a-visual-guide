@@ -14,6 +14,7 @@ const lastStep = 30
 const learningRate = 0.65
 const evidence = '#AD9BED'
 const prediction = '#7EE0C7'
+const gapColor = '#FFB489'
 
 function softmax(scores) {
   const peak = Math.max(...scores)
@@ -49,7 +50,7 @@ function scoresFor(state) {
 
 // Three equal platforms share a vertical scale. One diary entry and ten
 // percentage points occupy the same height, even as the camera rotates.
-function drawColumns(scene, state) {
+function drawColumns(scene, state, time = 0) {
   const {chances} = scoresFor(state)
   const {counts} = rows[state.context]
   const small = scene.width < 500
@@ -67,6 +68,19 @@ function drawColumns(scene, state) {
     const height = chances[i] * 10 * unit
     scene.box([xGuess, base + height / 2, zGuess], [0.76,height,0.85], '#51AF9E', {edge:prediction})
     scene.box([xGuess, base + height - 0.015, zGuess], [0.80,0.03,0.89], prediction, {edge:'#BFFCE6'})
+    const observed = base + counts[i] * unit
+    const estimated = base + height
+    // The target line carries the observed height across to the front of the
+    // prediction bar. A marker points along the difference on their common scale.
+    const front = .28, gauge = xGuess + .32
+    scene.line([[xSeen + .32, observed, front], [gauge+.11, observed, front]],
+      evidence,1.35,{dashed:[3,3],alpha:.86})
+    if (Math.abs(observed - estimated) > .075) {
+      const start = [gauge,estimated,front], end = [gauge,observed,front]
+      scene.line([start,end],gapColor,1.65,{arrowEnd:true,arrowSize:4,alpha:.91})
+      const t = (time * .48 + .32) % 1
+      scene.sphere([gauge,estimated+(observed-estimated)*t,front],.06,gapColor,{glow:3})
+    }
     scene.label([xSeen, base + counts[i] * unit, zSeen], String(counts[i]), {
       color:'#E6D7FF',size:small?11:13,weight:650,offsetY:-9
     })
@@ -98,7 +112,7 @@ export const training = {
     {key:'context',label:'Phrase to complete',type:'select',options:Object.entries(diaries).map(([key,d])=>[key,d.prompt+' …']),value:'breakfast'},
     {key:'steps',label:'Training steps',type:'range',min:0,max:lastStep,step:1,value:0}
   ],
-  legend:[['Diary entries',evidence],['Predicted chance',prediction]],
+  legend:[['Diary entries',evidence],['Predicted chance',prediction],['Gap to diary',gapColor]],
   sequence:{key:'steps',label:'Run training',secondsPerStep:0.24},
   guide:[
     {title:'Read the evidence',body:'Each purple block is one diary entry. Coffee ends seven of ten breakfast entries. The green bars start tied at one third because every score starts at zero.',state:{context:'breakfast',steps:0}},
@@ -113,7 +127,7 @@ export const training = {
     const {counts} = rows[state.context]
     const {chances} = scoresFor(state)
     const leader = counts.indexOf(Math.max(...counts))
-    if (Number(state.steps) === 0) return 'Every green bar starts at one third. The purple stacks show how often each drink appears in the ten entries for this phrase.'
+    if (Number(state.steps) === 0) return 'Every green bar starts at one third. Each purple block counts one diary entry. The orange markers point from the guesses toward the observed levels.'
     return '“'+endings[leader]+'” ended '+counts[leader]+' of the ten '+state.context+' entries. After '+state.steps+' training '+(Number(state.steps) === 1 ? 'step' : 'steps')+', the model gives it a '+percent(chances[leader])+' chance.'
   },
   draw:drawColumns

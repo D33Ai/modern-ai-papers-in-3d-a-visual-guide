@@ -2,6 +2,7 @@
 const BASE_YAW = Math.atan2(5, 10);
 const BASE_PITCH = Math.atan2(3.2, Math.hypot(5, 10));
 const CAMERA_DISTANCE = 19;
+const FLOOR_Y = -2.45;
 const FACE_NORMALS = [
   [1, 0, 0], [-1, 0, 0], [0, 1, 0],
   [0, -1, 0], [0, 0, 1], [0, 0, -1],
@@ -9,6 +10,7 @@ const FACE_NORMALS = [
 // Key light above and left, with a softer fill from the front right.
 const KEY = [-.42, .82, .39];
 const FILL = [.44, .13, .79];
+const RIM_TINT = [4, 7, 14];
 const BOX_FACES = [
   [1, 5, 7, 3], [4, 0, 2, 6], [2, 3, 7, 6],
   [4, 5, 1, 0], [5, 4, 6, 7], [0, 1, 3, 2],
@@ -68,6 +70,52 @@ function paintGlow(ctx, glow, color) {
   if (glow) ctx.shadowColor = typeof glow === 'string' ? glow : color;
 }
 
+// Reuse a lit sphere stamp for nodes of the same material. Its light direction
+// follows the camera basis, so rotating a graph changes the form shading.
+function sphereStamp(stage, color, radius, light) {
+  const rgb = channels(color);
+  if (!rgb || !stage.canvas.ownerDocument) return null;
+  const density = stage.canvas.width / stage.canvas.clientWidth;
+  const diameter = radius * 2 * density;
+  const size = diameter < 20 ? 24 : diameter < 44 ? 48 : diameter < 90 ? 96 : 144;
+  const key = [color, size, ...light].join('/');
+  const cached = stage.sphereStamps.get(key);
+  if (cached) return cached;
+  const tile = stage.canvas.ownerDocument.createElement('canvas');
+  tile.width = tile.height = size;
+  const ctx = tile.getContext('2d');
+  if (!ctx?.createImageData || !ctx.putImageData) return null;
+  const pixels = ctx.createImageData(size, size);
+  const [lx, ly, lz] = light;
+  const halfLength = Math.hypot(lx, ly, lz + 1) || 1;
+  const hx = lx / halfLength, hy = ly / halfLength, hz = (lz + 1) / halfLength;
+  const gain = Math.pow(Math.max(rgb[0], rgb[1], rgb[2]) / 255, .55);
+  for (let y = 0; y < size; y++) {
+    const ny = 1 - 2 * (y + .5) / size;
+    for (let x = 0; x < size; x++) {
+      const nx = 2 * (x + .5) / size - 1;
+      const rr = nx * nx + ny * ny;
+      if (rr > 1 + 2 / size) continue;
+      const nz = Math.sqrt(Math.max(0, 1 - rr));
+      const diffuse = Math.max(0, nx * lx + ny * ly + nz * lz);
+      const rim = Math.pow(1 - nz, 2.1);
+      const gloss = 65 * Math.pow(Math.max(0, nx * hx + ny * hy + nz * hz), 19);
+      const illumination = .39 + .10 * (ny + 1) + .57 * diffuse + .16 * nz + .12 * rim;
+      const idx = (y * size + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const reflected = (gloss + RIM_TINT[c] * rim) * gain;
+        pixels.data[idx + c] = rgb[c] * illumination + reflected;
+      }
+      pixels.data[idx + 3] = 255 * rgb[3] * clamp(.5 + (1 - Math.sqrt(rr)) * size / 2, 0, 1);
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+  // Bounded memory while continuously orbiting or changing a color slider.
+  if (stage.sphereStamps.size >= 88) stage.sphereStamps.delete(stage.sphereStamps.keys().next().value);
+  stage.sphereStamps.set(key, tile);
+  return tile;
+}
+
 class Scene {
   constructor(stage, width, height, ctx) {
     this.stage = stage;
@@ -76,6 +124,7 @@ class Scene {
     this.height = height;
     this.items = [];
     this.labels = [];
+    this.shadowCasters = [];
     const { yaw, pitch, zoom } = stage;
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -83,6 +132,9 @@ class Scene {
     this.eye = this.normal.map(v => CAMERA_DISTANCE * v);
     this.right = [cy, 0, -sy];
     this.up = [-sy * sp, cp, -cy * sp];
+    this.sphereLight = [this.right, this.up, this.normal].map(basis =>
+      Math.round(dot(KEY, basis) * 16) / 16);
+    this.screenLight = [dot(KEY, this.right), -dot(KEY, this.up)];
     // The ambient term retains visible silhouettes on the side away from the key.
     this.faceLight = FACE_NORMALS.map(n => {
       const sky = .5 + n[1] * .5;
@@ -117,6 +169,13 @@ class Scene {
   box(center, size, color, options = {}) {
     const ext = Array.isArray(size) ? size : [size, size, size];
     const half = ext.map(v => Math.abs(v) * .5);
+    // Broad bases locate apparatus against the grid. Small chart cells and
+    // signal particles are excluded so a cluster has one coherent shadow.
+    const floorGap = center[1] - half[1] - FLOOR_Y;
+    if (options.shadow !== false && opacity(options) > .7 && half[0] * half[2] >= .26 &&
+        floorGap >= -.15 && floorGap < 2.3 && this.shadowCasters.length < 18) {
+      this.shadowCasters.push({ center, half, floorGap: Math.max(0, floorGap) });
+    }
     const vertices = Array.from({ length: 8 }, (_, i) => this.project([
       center[0] + (i & 1 ? half[0] : -half[0]),
       center[1] + (i & 2 ? half[1] : -half[1]),
@@ -228,12 +287,24 @@ class Scene {
       floorCtx.clearRect(0, 0, width, height);
     }
     floorCtx.save();
-    const reach = 12.7, y = -2.45;
+    // A soft pool of studio light locates the floor even when grid lines
+    // converge near the horizon or the camera looks nearly straight down.
+    const focus = this.project([0, FLOOR_Y, 0]);
+    if (focus) {
+      const spread = Math.max(width, height) * .57;
+      const ambient = floorCtx.createRadialGradient(focus.x, focus.y, 0, focus.x, focus.y, spread);
+      ambient.addColorStop(0, 'rgba(132,129,196,.072)');
+      ambient.addColorStop(.53, 'rgba(112,121,166,.034)');
+      ambient.addColorStop(1, 'rgba(94,106,152,0)');
+      floorCtx.fillStyle = ambient;
+      floorCtx.fillRect(0, 0, width, height);
+    }
+    const reach = 12.7, y = FLOOR_Y;
     const lineColor = alpha => 'rgba(149,158,197,' + alpha + ')';
     for (let i = -12; i <= 12; i++) {
       // Truncate each world-space line at a common radius, then taper it toward the edge.
       const half = Math.sqrt(reach * reach - i * i);
-      const alpha = (i % 4 === 0 ? .24 : .14) * (1 - (Math.abs(i) / reach) ** 1.6);
+      const alpha = (i % 4 === 0 ? .18 : .09) * (1 - (Math.abs(i) / reach) ** 1.6);
       for (let axis = 0; axis < 2; axis++) {
         const gridPoint = value => axis === 0 ? [i, y, value] : [value, y, i];
         const a = this.project(gridPoint(-half)), mid = this.project(gridPoint(0)), b = this.project(gridPoint(half));
@@ -260,28 +331,71 @@ class Scene {
     }
   }
 
+  paintGrounding() {
+    const ctx = this.ctx;
+    for (const { center, half, floorGap } of this.shadowCasters) {
+      // A finite area light gives a broad, faint shadow to a floating tray
+      // and a darker, tighter footprint to one resting close to the floor.
+      const blur = .19 + floorGap * .20;
+      const x = center[0] - KEY[0] / KEY[1] * (floorGap + half[1]) * .40;
+      const z = center[2] - KEY[2] / KEY[1] * (floorGap + half[1]) * .40;
+      const origin = this.project([x, FLOOR_Y, z]);
+      const ax = this.project([x + half[0] * 1.55 + blur, FLOOR_Y, z]);
+      const az = this.project([x, FLOOR_Y, z + half[2] * 1.55 + blur]);
+      if (!origin || !ax || !az) continue;
+      const xx = ax.x - origin.x, xy = ax.y - origin.y;
+      const zx = az.x - origin.x, zy = az.y - origin.y;
+      if (Math.abs(xx * zy - xy * zx) < 1) continue;
+      ctx.save();
+      ctx.transform(xx, xy, zx, zy, origin.x, origin.y);
+      const gradient = ctx.createRadialGradient(0, 0, .05, 0, 0, 1);
+      gradient.addColorStop(0, 'rgba(5,7,15,.43)');
+      gradient.addColorStop(.55, 'rgba(5,7,15,.26)');
+      gradient.addColorStop(1, 'rgba(5,7,15,0)');
+      ctx.globalAlpha = 1 / (1 + .38 * floorGap);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+  }
+
   paint() {
     const ctx = this.ctx;
     this.floor();
+    this.paintGrounding();
     this.items.sort((a, b) => b.depth - a.depth);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     for (const item of this.items) {
       const { options, color } = item;
-      ctx.globalAlpha = opacity(options);
+      // Gentle depth separation only behind the focal plane. Color continues
+      // to identify the same quantity throughout the diagram.
+      ctx.globalAlpha = opacity(options) * (1 - .105 * clamp((item.depth - CAMERA_DISTANCE) / 7, 0, 1));
       if (ctx.globalAlpha <= 0) continue;
       paintGlow(ctx, options.glow, color);
       if (item.type === 'face') {
         path(ctx, item.points, true);
         ctx.fillStyle = color;
-        // A broad face gets a gentle material gradient. Tiny cells retain their exact face tint.
+        // Orient broad-face gradients to the projected light. Rows of bars
+        // keep their color coding while instrument plates show a soft top rim.
         if (item.material) {
-          const top = item.points.reduce((a, b) => a.y + a.x * .18 < b.y + b.x * .18 ? a : b);
-          const bottom = item.points.reduce((a, b) => a.y + a.x * .18 > b.y + b.x * .18 ? a : b);
-          if (Math.abs(bottom.y - top.y) > 17 && Math.hypot(bottom.x - top.x, bottom.y - top.y) > 24) {
-            const gradient = ctx.createLinearGradient(top.x, top.y, bottom.x, bottom.y);
-            gradient.addColorStop(0, shade(color, 1.14));
-            gradient.addColorStop(1, shade(color, .9));
+          const [lx, ly] = this.screenLight;
+          const points = item.points;
+          let bright = points[0], dark = points[0];
+          let high = bright.x * lx + bright.y * ly, low = high;
+          for (let j = 1; j < points.length; j++) {
+            const p = points[j];
+            const alongLight = p.x * lx + p.y * ly;
+            if (alongLight > high) { high = alongLight; bright = p; }
+            if (alongLight < low) { low = alongLight; dark = p; }
+          }
+          const length = Math.hypot(bright.x - dark.x, bright.y - dark.y);
+          if (length > 16 && high - low > 8) {
+            const gradient = ctx.createLinearGradient(bright.x, bright.y, dark.x, dark.y);
+            gradient.addColorStop(0, shade(color, 1.38));
+            gradient.addColorStop(Math.min(.20, 2.4 / length), shade(color, 1.11));
+            gradient.addColorStop(.64, color);
+            gradient.addColorStop(1, shade(color, .79));
             ctx.fillStyle = gradient;
           }
         }
@@ -295,16 +409,24 @@ class Scene {
       } else if (item.type === 'sphere') {
         const { x, y } = item.point;
         const r = item.radius;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, 2 * Math.PI);
-        if (r >= 3 && options.flat !== true) {
-          const gradient = ctx.createRadialGradient(x - r * .32, y - r * .40, r * .08, x + r * .12, y + r * .16, r * 1.18);
-          gradient.addColorStop(0, shade(color, 1.46));
-          gradient.addColorStop(.5, color);
-          gradient.addColorStop(1, shade(color, .57));
-          ctx.fillStyle = gradient;
-        } else ctx.fillStyle = color;
-        ctx.fill();
+        const stamp = r >= 2.5 && options.flat !== true && sphereStamp(this.stage, color, r, this.sphereLight);
+        if (stamp) {
+          ctx.drawImage(stamp, x - r, y - r, 2 * r, 2 * r);
+        } else {
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, 2 * Math.PI);
+          ctx.fillStyle = color;
+          ctx.fill();
+        }
+        // A narrow bright core makes existing moving signal beads legible
+        // against wires. Nothing is emitted when a lesson supplies no bead.
+        if (options.glow && r >= 1 && r <= 6 && options.flat !== true) {
+          ctx.shadowBlur = 0;
+          ctx.beginPath();
+          ctx.arc(x - r * .12, y - r * .15, Math.max(.52, r * .27), 0, 2 * Math.PI);
+          ctx.fillStyle = shade(color, 2.8);
+          ctx.fill();
+        }
       } else {
         const dash = options.dashed ?? options.dash;
         ctx.setLineDash(Array.isArray(dash) ? dash : dash ? [4, 5] : []);
@@ -385,6 +507,10 @@ class Scene {
       ctx.lineWidth = .85;
       path(ctx, [point, { x: nearX, y: nearY }]);
       ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 1.45, 0, 2 * Math.PI);
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.fill();
     }
     for (const { x, y, w, h, text, font, options } of placed) {
       ctx.globalAlpha = opacity(options);
@@ -395,8 +521,11 @@ class Scene {
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(x - 4, y - 1, w + 8, h + 2, 4);
         else ctx.rect(x - 4, y - 1, w + 8, h + 2);
-        ctx.fillStyle = options.background === true ? 'rgba(24,25,40,.91)' : options.background;
+        ctx.fillStyle = options.background === true ? 'rgba(20,23,39,.94)' : options.background;
         ctx.fill();
+        ctx.lineWidth = .65;
+        ctx.strokeStyle = 'rgba(180,190,224,.23)';
+        ctx.stroke();
       } else {
         ctx.lineWidth = 3;
         ctx.strokeStyle = 'rgba(21,21,34,.89)';
@@ -419,6 +548,7 @@ export class Stage {
     this.zoom = 1;
     this.dirty = true;
     this.pointers = new Map();
+    this.sphereStamps = new Map();
     this.events = new AbortController();
     const options = { signal: this.events.signal };
     canvas.style.touchAction = 'none';
@@ -466,7 +596,8 @@ export class Stage {
     const next = [e.clientX, e.clientY];
     this.pointers.set(e.pointerId, next);
     if (this.pointers.size === 1) {
-      this.orbit(-(next[0] - last[0]) * .008, (next[1] - last[1]) * .007);
+      const sensitivity = clamp(3.15 / Math.max(this.canvas.clientWidth, 1), .004, .011);
+      this.orbit(-(next[0] - last[0]) * sensitivity, (next[1] - last[1]) * sensitivity * .86);
     } else if (this.pointers.size === 2) {
       const other = [...this.pointers.entries()].find(([id]) => id !== e.pointerId)[1];
       const before = Math.hypot(other[0] - last[0], other[1] - last[1]);
@@ -503,7 +634,9 @@ export class Stage {
     const { canvas, ctx } = this;
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!ctx || width < 1 || height < 1) return;
-    const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
+    // Retain high-DPI detail on phones without creating two huge bitmaps
+    // for the stage and its cached floor on expanded desktop screens.
+    const ratio = Math.min(2, globalThis.devicePixelRatio || 1, Math.sqrt(5200000 / (width * height)));
     const bitmapWidth = Math.round(width * ratio), bitmapHeight = Math.round(height * ratio);
     if (canvas.width !== bitmapWidth || canvas.height !== bitmapHeight) {
       canvas.width = bitmapWidth;
@@ -525,5 +658,6 @@ export class Stage {
       this.floorLayer = null;
     }
     this.pointers.clear();
+    this.sphereStamps.clear();
   }
 }

@@ -91,9 +91,12 @@ function cloud(scene, points, slot, step, frames, time) {
     const a = tau*i/12
     scene.line([1.75,1.91].map(r => position([r*Math.cos(a),foot,r*Math.sin(a)])), mainColor, 1, {alpha:0.50})
   }
-  // Reveal the connecting line only when particles are actually on the clean curve.
+  // A faint reference during the final few steps makes the shrinking gap visible.
+  // At the final step the solid line connects actual support locations.
   if (step === steps) {
     scene.line(cleanPath.map(position), mint, 2.5, {alpha:0.82,glow:3})
+  } else if (step>=24) {
+    scene.line(cleanPath.map(position),'#ACDFD9',1.05,{alpha:0.24+(step-24)*0.035,dashed:[3,4]})
   }
   for (let i=0; i<points.length; i++) {
     const tracked = i % 31 === 0
@@ -102,9 +105,13 @@ function cloud(scene, points, slot, step, frames, time) {
       const start = Math.max(0,step-4)
       const path = frames.slice(start,step+1).map(frame => position(frame.points[i]))
       scene.line(path,coral,1.5,{alpha:0.85})
-      const phase = (time*0.45+i/points.length)%1
-      const before = path[path.length-2]
-      scene.sphere(mix(before,p,phase),0.035,coral,{glow:2})
+    }
+    // Preview one actual move of the seeded sampler. The current position
+    // remains fixed until the learner advances the step.
+    if (i===0 && frames && step<steps) {
+      const next=position(frames[step+1].points[i])
+      scene.line([p,next],'#FFCCAA',2.3,{arrowEnd:true,arrowSize:5})
+      scene.sphere(mix(p,next,(time*0.60)%1),0.039,'#FFE2BF',{glow:5})
     }
     scene.sphere(p,tracked?0.075:0.048,tracked?coral:mainColor,{edge:false})
   }
@@ -128,7 +135,7 @@ export const diffusion = {
   ],
   guide: [
     {title:'Start with static',body:'Both clouds show the same 155 randomly placed points. The left cloud stays here for comparison.',state:{step:0,seed:'19'}},
-    {title:'Watch the bends appear',body:'The right cloud has taken 25 small steps. Points are gathering near the knot, while the orange trails show how a few points got there.',state:{step:25,seed:'19'}},
+    {title:'Watch the bends appear',body:'The right cloud has taken 25 steps. The orange trails record the last few moves. Follow the bright bead to see where one point will move when you advance one step.',state:{step:25,seed:'19'}},
     {title:'Find the loop',body:'Every point on the right now sits on the knot. Change the seed at this step to get a different set of samples along the same loop.',state:{step:32,seed:'19'}}
   ],
   metrics(s) {
@@ -139,6 +146,7 @@ export const diffusion = {
     if (step===0) return 'Both clouds are identical random noise. Run denoising to see how the right one changes.'
     if (step===steps) return 'The right cloud now lies on the knot. A new seed moves individual points while keeping the same overall shape.'
     if (step<15) return 'The left cloud keeps its starting positions while the right cloud takes small, random steps. Individual moves can briefly take a point farther from the knot.'
+    if (step>=24) return 'The dashed loop marks the clean knot. Compare it with the right-hand points as the gap shrinks. Orange trails show where five points have been.'
     return 'As more noise is removed, the right cloud gathers into bends. Orange trails trace the last four moves of five points.'
   },
   draw(scene,s,time) {
@@ -183,6 +191,10 @@ function signedColor(v,dim=false) {
   if (dim) return rgb('#292B3B','#42445C',Math.min(1,Math.abs(v)))
   return rgb('#454752',v>=0?mint:coral,Math.min(1,0.10+Math.abs(v)*1.2))
 }
+const probeRow=2, probeCol=2, probeColor='#FFE5A5'
+function tileBorder(scene,corners,color,width=1.5) {
+  scene.line([...corners,corners[0]],color,width)
+}
 function patternBoard(scene,slot,height,component,active) {
   const project=panelCoordinates(scene,slot,height), pitch=0.157
   const board=rect(project,0,0,-0.035,pitch*8.9,pitch*8.9)
@@ -199,6 +211,12 @@ function patternBoard(scene,slot,height,component,active) {
     const x=(i-3.5)*pitch, y=(3.5-i)*pitch
     scene.poly(rect(project,x,0.78,0,pitch*0.9,0.075),signedColor(factorA(component,i),!active))
     scene.poly(rect(project,-0.78,y,0,0.075,pitch*0.9),signedColor(factorB(i,component),!active))
+  }
+  if (active) {
+    const x=(probeCol-3.5)*pitch, y=(3.5-probeRow)*pitch
+    // Follow a row factor and a column factor to their product in the card.
+    scene.line([[-0.78,y,0.022],[x,y,0.022],[x,0.78,0.022]].map(project),probeColor,1.0,{alpha:0.72})
+    tileBorder(scene,rect(project,x,y,0.025,pitch,pitch),probeColor)
   }
 }
 
@@ -219,6 +237,7 @@ function reliefBoard(scene,view,rank) {
         scene.poly([foot[side],foot[next],top[next],top[side]],rgb('#202131',color,0.50+side*0.075))
       }
       scene.poly(top,color,{edge:rgb(color,'#ECEAFF',0.16),edgeWidth:0.4})
+      if (row===probeRow && col===probeCol) tileBorder(scene,top,probeColor,1.9)
     }
   }
 }
@@ -232,14 +251,14 @@ export const lora = {
   question:'How can 16 learned numbers change all 64 weights?',
   answer:'Choose eight numbers for the rows and eight for the columns. Each of the 64 tiles gets its own change by multiplying its row number by its column number. Sharing those numbers makes one pattern cheap to store.',
   sceneTitle:'Build a change from reusable patterns',
-  legend:[['Increase',mint],['Decrease',coral],['Active pattern',lilac]],
+  legend:[['Increase',mint],['Decrease',coral],['Same tile',probeColor]],
   controls:[
     {key:'rank',label:'Reusable patterns (rank)',type:'range',min:1,max:4,step:1,value:2,format:n=>n+' of 4'},
     {key:'view',label:'Show large grid',type:'select',options:[['update','Update'],['base','Original'],['adapted','With update']],value:'update'}
   ],
   guide:[
-    {title:'Use one pattern',body:'One small card lights up. Its eight row numbers and eight column numbers produce the whole pattern in the large grid.',state:{rank:1,view:'update'}},
-    {title:'Layer another pattern',body:'A second card lights up. Its pattern adds to the first, so some tiles grow brighter and others partly cancel.',state:{rank:2,view:'update'}},
+    {title:'Use one pattern',body:'Follow the gold row and column lines on the lit card. Their two numbers multiply to give the gold-outlined tile a change of −0.33. Find the same tile on the large grid.',state:{rank:1,view:'update'}},
+    {title:'Layer another pattern',body:'The second card raises the marked tile, cancelling part of the first card’s decrease. The combined change is now about −0.11.',state:{rank:2,view:'update'}},
     {title:'Match the target',body:'All four cards now add together and match the desired change exactly. In this small example, that takes as many adjustable numbers as changing every weight separately.',state:{rank:4,view:'update'}}
   ],
   metrics(s) {return [['Adjustable numbers',(2*matrixSide*Number(s.rank))+' / 64'],['Error vs. target',percent(errorAtRank(Number(s.rank)))]]},
@@ -274,6 +293,9 @@ export const lora = {
     scene.label(atSlot(scene,-2.50,[0,-2.0,0]),rank+(rank===1?' active pattern':' active patterns'),{color:lavender,size:small?12:14,background:true})
     const caption=s.view==='base'?'Original weights':s.view==='adapted'?'Adjusted weights':'Combined change'
     scene.label(atSlot(scene,2.48,[0,-2.0,0]),caption,{color:lavender,size:small?12:14,background:true})
+    const base=frozenWeight(probeRow,probeCol), update=lowRank(probeRow,probeCol,rank)
+    const tile=s.view==='base'?base:s.view==='adapted'?base+update:update
+    scene.label(atSlot(scene,2.48,[0,2.04,0]),'Tile '+(tile>=0?'+':'')+tile.toFixed(2),{color:probeColor,size:small?11:13,background:true})
   }
 }
 
@@ -294,7 +316,9 @@ function answerRack(scene, slot, blocks, color, chosen, label) {
     const level=Math.floor(i/10), position=i%10
     const row=Math.floor(position/5), col=position%5
     const location=point([(col-2)*0.382,bottom+(level+0.5)*layer,(row-0.5)*0.50])
-    scene.box(location,[0.344,layer*0.84,0.445],rgb('#383545',color,0.77+level*0.024),{edge:rgb(color,'#FFFFFF',0.12),edgeWidth:0.5})
+    const gained = chosen && i>=50
+    const blockColor = gained ? rgb(color,'#FFF0D7',0.48) : rgb('#383545',color,0.77+level*0.024)
+    scene.box(location,[0.344,layer*0.84,0.445],blockColor,{edge:rgb(color,'#FFFFFF',gained?0.55:0.12),edgeWidth:0.5})
   }
   // An empty cage makes a nearly empty column just as readable as a full one.
   for (const x of [-1.0,1.0]) {
@@ -325,7 +349,7 @@ export const rlhf = {
     {key:'beta',label:'Penalty for changing the odds',type:'range',min:0.2,max:3,step:0.1,value:0.8,format:n=>Number(n).toFixed(1)}
   ],
   guide:[
-    {title:'Vote for words',body:'The model originally split its answers evenly at the mint marks. Rewarding the plain-language answer makes its stack grow above that line.',state:{preference:'words',beta:0.4}},
+    {title:'Vote for words',body:'The mint line marks 50 of every 100 answers. Your vote rewards the plain-language answer. The lighter blocks above the line show how many more answers now use words.',state:{preference:'words',beta:0.4}},
     {title:'Reverse the vote',body:'Only your choice changed. Equation answers now earn the reward, and the taller stack switches sides.',state:{preference:'math',beta:0.4}},
     {title:'Keep both options open',body:'The equation still earns the reward. A stronger penalty for leaving the original odds pulls the stacks back toward half each.',state:{preference:'math',beta:3}}
   ],
@@ -346,12 +370,16 @@ export const rlhf = {
     const reference=[atSlot(scene,-2.53,[0,half,-0.65]),atSlot(scene,2.53,[0,half,-0.65])]
     scene.line(reference,mint,1.25,{dashed:[5,4],alpha:0.72})
     scene.label(atSlot(scene,0,[0,half+0.08,-0.65]),'50%',{color:mint,size:12,background:true})
-    // Show which way the expected share moves when the voter changes sides.
+    // Connect the missing portion of one stack to the extra portion of the
+    // other. Both endpoints move with the actual change in expected share.
     const direction=chosen?-1:1
-    const at = t => atSlot(scene,direction*(-1.24+2.48*t),[0,0.71+0.27*Math.sin(Math.PI*t),0])
+    const gain=Math.abs(words-50), delta=0.30*gain/10
+    const at = t => atSlot(scene,direction*(-1.26+2.52*t),[0,half+delta*(2*t-1)+0.22*Math.sin(Math.PI*t),0])
     const arc=Array.from({length:19},(_,i)=>at(i/18))
     const color=chosen?lilac:coral
-    scene.line(arc,color,1.6,{arrowEnd:true,arrowSize:6})
+    scene.line(arc,color,1.2+gain/28,{arrowEnd:true,arrowSize:6})
     scene.sphere(at((time*0.37)%1),0.065,color,{glow:3})
+    scene.label(atSlot(scene,direction*0.52,[0,half+Math.max(0.64,delta+0.2),0]),'+'+gain+' of 100',
+      {color:chosen?'#D7CCFF':'#FFE0C9',size:scene.width<500?10:12,background:true})
   }
 }

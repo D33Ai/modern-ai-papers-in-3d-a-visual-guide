@@ -57,10 +57,15 @@ function label(scene,position,text,color=white) {
 }
 function stream(scene,points,color,strength,time,phase=0) {
   scene.line(points,color,1+3*strength,{alpha:.65+.3*strength,arrowEnd:true,arrowSize:5});
-  const t = ((time*.42+phase)%1)*(points.length-1);
-  const i = Math.min(Math.floor(t),points.length-2);
-  const bead = points[i].map((v,n)=>v+(points[i+1][n]-v)*(t-i));
-  scene.sphere(bead,.045+.043*strength,color,{glow:3});
+  const progress=(time*.42+phase)%1;
+  const pointAt=fraction=>{
+    const t=Math.max(0,fraction)*(points.length-1);
+    const i=Math.min(Math.floor(t),points.length-2);
+    return points[i].map((v,n)=>v+(points[i+1][n]-v)*(t-i));
+  };
+  const bead=pointAt(progress);
+  scene.line([pointAt(progress-.075),bead],white,1.1+2*strength,{alpha:.82});
+  scene.sphere(bead,.053+.082*strength,color,{glow:3});
 }
 function arch(start,end,rise) {
   return Array.from({length:25},(_,i)=>{
@@ -70,14 +75,16 @@ function arch(start,end,rise) {
     return p;
   });
 }
-function features(scene,x,base,main,extra,accent) {
+function features(scene,x,base,parts) {
   plate(scene,x,base-.06,'#8B83B3');
-  for(let j=0;j<main.length;j++){
-    const dx=(j-1)*.37;
-    const h=main[j]*.97;
-    const addition=(extra?.[j]||0)*.97;
-    scene.box(anchor(scene,x,[dx,base+h/2,0]),[.29,Math.max(.018,h),.63],lilac);
-    if(addition>.001)scene.box(anchor(scene,x,[dx,base+h+addition/2,0]),[.29,addition,.63],accent);
+  for(let j=0;j<3;j++){
+    const column=x+(j-1)*.41;
+    let bottom=base;
+    for(const [values,color] of parts) {
+      const height=values[j]*.97;
+      if(height>.001) scene.box(anchor(scene,column,[0,bottom+height/2,0]),[.31,height,.56],color);
+      bottom+=height;
+    }
   }
 }
 function attentionView(scene,model,position,time) {
@@ -94,7 +101,13 @@ function attentionView(scene,model,position,time) {
     if(open){
       stream(scene,arch(tip,receive,.46),i===position?gold:lilac,w,time,.19*i);
     } else {
-      scene.line([anchor(scene,x,[-.35,base+.23,.03]),anchor(scene,x,[.35,base+.23,-.03])],'#A2A0AE',2);
+      // A closed shutter sits directly where an available word would emit its stream.
+      const shutter=anchor(scene,x,[0,base+.36,.02]);
+      scene.box(shutter,[.89,.08,.7],'#454456',{edge:'#9694A8'});
+      for(const offset of [-.23,0,.23]) {
+        scene.line([[shutter[0]+offset-.13,shutter[1]+.044,shutter[2]-.24],
+          [shutter[0]+offset+.13,shutter[1]+.044,shutter[2]+.24]],'#AAA7BD',1.2);
+      }
     }
     label(scene,anchor(scene,x,[0,-1.54,.45]),word,open?white:'#A3A3B4');
     scene.label(anchor(scene,x,[0,-1.54,.45]),open?percentage(w):'blocked',
@@ -105,9 +118,8 @@ function attentionView(scene,model,position,time) {
 }
 function refineView(scene,model,time) {
   const slots=[-3.25,0,3.25], base=-1.1;
-  features(scene,slots[0],base,model.input,null);
-  features(scene,slots[1],base,model.input,model.context,gold);
-  features(scene,slots[2],base,model.mixed,model.update,mint);
+  const layers=[[model.input,lilac],[model.context,gold],[model.update,mint]];
+  slots.forEach((slot,i)=>features(scene,slot,base,layers.slice(0,i+1)));
   for (let i=0;i<2;i++){
     const start=anchor(scene,slots[i]+.92,[0,-.56,0]);
     const end=anchor(scene,slots[i+1]-.92,[0,-.56,0]);
@@ -115,7 +127,7 @@ function refineView(scene,model,time) {
   }
   ['Original','Add context','Refine'].forEach((title,i)=>label(scene,anchor(scene,slots[i],[0,-1.58,.35]),title));
   const main=model.refined.indexOf(Math.max(...model.refined));
-  scene.label(anchor(scene,slots[2],[(main-1)*.37,base+.97*model.refined[main],0]),'+'+model.update[main].toFixed(2),
+  scene.label(anchor(scene,slots[2]+(main-1)*.41,[0,base+.97*model.refined[main],0]),'+'+model.update[main].toFixed(2),
     {offsetY:-15,color:'#A5FFF0',size:13,leader:true,background:true});
 }
 function predictionView(scene,model,position,time){
