@@ -115,8 +115,8 @@ export const tokens = {
   ],
   guide:[
     {title:'Split a familiar word',body:'The tokenizer breaks “surfboard” into “surf” and “board.” The first piece opens row 42, whose three numbers place the orange dot.',state:{word:'surfboard',index:'1'}},
-    {title:'Compare two neighbors',body:'Switch to “skateboard.” The first piece now uses row 7, yet “skate” lands close to “surf” because their ratings are similar.',state:{word:'skateboard',index:'1'}},
-    {title:'Look up a shared piece',body:'The second piece, “board,” opens row 18. Try “keyboard” with the second piece selected. The starting point stays the same until later layers bring in context.',state:{word:'skateboard',index:'2'}}
+    {title:'Compare two neighbors',body:'Now read “skateboard.” Its first piece opens row 7. The numbers inside that row place “skate” close to “surf” on our example map.',state:{word:'skateboard',index:'1'}},
+    {title:'Look up a shared piece',body:'In “skateboard,” the piece “board” opens row 18. The same piece in “surfboard” starts at those same coordinates. Later layers use the surrounding text to tell the two meanings apart.',state:{word:'skateboard',index:'2'}}
   ],
   metrics(state) {
     const {token} = selection(state)

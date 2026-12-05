@@ -337,21 +337,21 @@ export const rlhf = {
   id:'rlhf',short:'RLHF',title:'Learning from human feedback',year:2022,
   paper:'Training language models to follow instructions with human feedback',authors:'Long Ouyang et al.',arxiv:'2203.02155',
   description:'People compare answers and pick the more helpful one. Those choices teach a reward model to score answers. A language model then becomes more likely to give the kinds of answers that score well.',
-  experiment:'Choose how the model should explain a circular orbit. Switch your vote, then increase the penalty to see how strongly the model keeps your preference.',
+  experiment:'Imagine ranking two ways to report the same swell. Watch what happens when the preference changes.',
   formula:'maximize Eπ[reward] − β KL(π ‖ π₀)',
   formulaNote:'The original model (π₀) picks each answer half the time. We give your choice one reward point and the other answer zero. Choosing a larger β makes a departure from 50–50 more costly. We solve this tiny problem exactly. The paper learned rewards from many rankings and trained the model using PPO.',
-  question:'Does voting for the equation make it more factually correct?',
-  answer:'Your vote rewards a style of explanation. The two answers here describe the same physics. In a real system, rewarding a persuasive answer that contains a mistake can make that mistake more frequent.',
+  question:'Does preferring the numeric report make it more accurate?',
+  answer:'Your vote rewards a style of explanation. The two reports here describe the same wave. In a real system, rewarding a persuasive answer that contains a mistake can make that mistake more frequent.',
   sceneTitle:'Which answer will the model give?',
-  legend:[['In words',lilac],['Equation',coral],['Original 50%',mint]],
+  legend:[['In words',lilac],['Numbers',coral],['Original 50%',mint]],
   controls:[
-    {key:'preference',label:'Choose an orbit explanation',type:'select',options:[['words','Words · Gravity bends its path'],['math','Equation · v²/r = GM/r²']],value:'words'},
+    {key:'preference',label:'Preferred surf report',type:'select',options:[['words','Words · Four-foot surf'],['math','Numbers · 4 ft']],value:'words'},
     {key:'beta',label:'Penalty for changing the odds',type:'range',min:0.2,max:3,step:0.1,value:0.8,format:n=>Number(n).toFixed(1)}
   ],
   guide:[
-    {title:'Vote for words',body:'The mint line marks 50 of every 100 answers. Your vote rewards the plain-language answer. The lighter blocks above the line show how many more answers now use words.',state:{preference:'words',beta:0.4}},
-    {title:'Reverse the vote',body:'Only your choice changed. Equation answers now earn the reward, and the taller stack switches sides.',state:{preference:'math',beta:0.4}},
-    {title:'Keep both options open',body:'The equation still earns the reward. A stronger penalty for leaving the original odds pulls the stacks back toward half each.',state:{preference:'math',beta:3}}
+    {title:'Prefer a plain-language report',body:'Two reports describe the same swell: “Four-foot surf” and “4 ft.” Starting at equal odds, we reward the version written in words. Its stack grows.',state:{preference:'words',beta:0.4}},
+    {title:'Reverse the ranking',body:'This reader prefers the compact numeric report. The extra reward now goes to “4 ft,” and the taller stack switches sides.',state:{preference:'math',beta:0.4}},
+    {title:'Keep both options open',body:'The numeric report still earns the reward. Pulling the model closer to its original behavior leaves more chances for both answers.',state:{preference:'math',beta:3}}
   ],
   metrics(s) {
     const {p,q,kl}=policy(s)
@@ -360,12 +360,12 @@ export const rlhf = {
   insight(s) {
     const p=policy(s).p
     const words=Math.round(p*100)
-    return 'Across 100 answers, expect about '+words+' in words and '+(100-words)+' as equations. Each block represents one expected answer, and the mint marks show the original 50–50 split.'
+    return 'Across 100 answers, expect about '+words+' in words and '+(100-words)+' as numbers. Each block represents one expected answer, and the mint marks show the original 50–50 split.'
   },
   draw(scene,s,time) {
     const p=policy(s).p, words=Math.round(p*100), chosen=s.preference==='words'
     answerRack(scene,-2.53,words,lilac,chosen,'In words')
-    answerRack(scene,2.53,100-words,coral,!chosen,'Equation')
+    answerRack(scene,2.53,100-words,coral,!chosen,'Numbers')
     const half=-0.03
     const reference=[atSlot(scene,-2.53,[0,half,-0.65]),atSlot(scene,2.53,[0,half,-0.65])]
     scene.line(reference,mint,1.25,{dashed:[5,4],alpha:0.72})

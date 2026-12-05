@@ -1,77 +1,74 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f8f8f4">
-<meta name="description" content="D33 AI client education. Explore twelve 3D experiments behind influential AI papers, then compare language, vision and world models.">
-<title>Neural Atlas · Modern AI in 3D</title>
-<link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="families.css">
-<script type="module" src="app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f2e9">
+  <meta name="description" content="A visual field guide to modern AI. Explore the ideas behind neural networks and language models through hands-on 3D scenes.">
+  <title>Modern AI · D33</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" href="surf-study.webp" type="image/webp">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="families.css">
+  <script type="module" src="app.js"></script>
 </head>
 <body>
-<a class="skip" href="#lesson">Skip to experiment</a>
-<header class="mast">
- <div class="wrap nav-inner">
-  <a class="brand" href="#network" aria-label="Neural Atlas home"><img src="icon.svg" width="35" height="36" alt=""><span>Neural Atlas</span></a>
-  <span class="brand-credit">D33 AI</span>
-  <nav class="top-actions" aria-label="Guide resources"><button id="index-button" class="index-button"><i data-icon="book"></i><span>Slide index</span></button><span class="tiny-divider"></span><button class="icon-button" id="help" aria-label="How to use this guide" title="How to use this guide"><i data-icon="help"></i></button></nav>
- </div>
-</header>
-<main class="wrap">
- <section class="hero" aria-label="Field guide introduction">
-   <div class="hero-copy"><div class="kicker hero-kicker"><span class="rule"></span>D33 AI client education · Foundations of deep learning</div><div class="hero-quote">Attention Is All You Need</div><h1>Modern AI, <em>in 3D.</em></h1><p>A visual learner’s view of the math and structures that make up modern AI.</p></div>
-   <img class="terrain" src="course-art.png" alt="" width="1280" height="540">
- </section>
- <nav class="course-map" aria-label="Slide navigation">
-  <div class="deck-tools">
-   <button id="prev-slide" aria-label="Previous slide">Back</button>
-   <div class="deck-chooser"><label class="sr-only" for="slide-select">Choose a slide</label><select id="slide-select"></select></div>
-   <button id="next-slide" aria-label="Next slide">Next</button>
-   <span id="deck-progress" class="sr-only" role="status"></span>
-  </div>
-  <div id="deck-track" class="deck-track" aria-hidden="true"></div>
- </nav>
- <section id="lesson" class="lesson" aria-labelledby="lesson-title" data-mobile-panel="controls" tabindex="-1">
-  <div class="lesson-heading"><div><div class="metadata"><span id="paper-number"></span><b></b><span id="lesson-year"></span></div><h2 id="lesson-title"></h2><div class="paper-byline"><i data-icon="document"></i><a id="source-title" target="_blank" rel="noopener noreferrer"></a></div></div></div>
-  <div class="lab-grid">
-   <div class="stage-card" id="stage-card">
-    <div class="stage-head"><span class="stage-title"><i data-icon="cube"></i><span id="scene-name"></span></span><span class="live-chip" id="live-chip"><b></b><span id="live-text">Live</span></span></div>
-    <div class="stage-world"><canvas id="stage" tabindex="0" aria-describedby="insight" aria-label="Interactive 3D simulation. Drag or use arrow keys to orbit, plus and minus to zoom."></canvas></div>
-    <div class="legend" id="legend"></div>
-    <div class="stage-toolbar"><button id="run-demo" class="sequence-button"></button><button class="stage-play" id="play"><i data-icon="pause"></i><span>Pause</span></button><span class="orbit-hint"><i data-icon="orbit"></i>Drag to orbit</span><div class="view-tools"><button id="zoom-out" aria-label="Zoom out" title="Zoom out"><i data-icon="minus"></i></button><button id="zoom-in" aria-label="Zoom in" title="Zoom in"><i data-icon="plus"></i></button><button id="reset-view" aria-label="Reset camera" title="Reset camera"><i data-icon="reset"></i></button><button id="expand" aria-label="Expand simulation" title="Expand simulation"><i data-icon="expand"></i></button></div></div>
-    <section class="scene-caption" aria-label="Scene explanation">
-      <div class="caption-bar">
-        <div class="caption-label"><i data-icon="idea"></i><span id="caption-label">What you’re seeing</span></div>
-        <button id="start-guide" class="guide-start" aria-label="Walk me through it"><i data-icon="book"></i><span class="guide-long">Walk me through it</span><span class="guide-short">Walkthrough</span></button>
-        <div class="guide-nav" id="guide-nav" hidden><button id="guide-back">Back</button><button id="guide-next">Next step</button><button id="guide-close" aria-label="Close walkthrough" title="Close walkthrough"><i data-icon="close"></i></button></div>
+  <a class="skip-link" href="#exhibit">Skip to the chapter</a>
+  <header class="masthead">
+    <div class="mast-row measure">
+      <a class="wordmark" href="./" aria-label="D33 home"><img src="icon.svg" width="73" height="33" alt="D33"></a>
+      <div class="publication">
+        <p class="issue-line">Attention Is All You Need</p>
+        <p class="publication-name">Modern AI</p>
       </div>
-      <div class="caption-content" aria-live="polite" aria-atomic="true"><h3 id="guide-title" hidden></h3><p id="insight"></p></div>
-    </section>
-   </div>
-   <div class="mobile-details-nav" role="group" aria-label="Lesson details">
-    <button data-panel="controls" aria-controls="controls-panel" aria-pressed="true">Controls</button><button data-panel="notes" aria-controls="notes-panel" aria-pressed="false">The idea</button><button data-panel="source" aria-controls="source-panel" aria-pressed="false">Paper</button>
-   </div>
-   <aside class="side-panel" id="controls-panel" aria-label="Experiment controls">
-     <div class="panel-section controls-section"><div class="control-heading"><div class="section-label"><i data-icon="sliders"></i>Change the scene</div><button id="reset-params" aria-label="Reset parameters" title="Reset parameters"><i data-icon="reset"></i></button></div><div id="controls"></div></div>
-     <div class="metrics" id="metrics"></div>
-     <div class="experiment-prompt"><div class="section-label"><i data-icon="flask"></i>Try it yourself</div><p id="experiment"></p></div>
-   </aside>
-  </div>
-  <div class="notes-grid" id="notes-panel">
-   <section class="idea-card math-card"><div class="section-label"><i data-icon="idea"></i>The idea</div><p id="description"></p></section>
-   <section class="math-card"><div class="section-label"><i data-icon="function"></i>Inside the math</div><p id="formula"></p><p id="formula-note"></p></section>
-   <details class="check"><summary><span><small>Check your intuition</small><strong id="question"></strong></span><i data-icon="chevronDown"></i></summary><p id="answer"></p></details>
-  </div>
-  <section class="evidence-panel" id="source-panel" aria-label="Original publication"><div class="section-label"><i data-icon="book"></i><span id="publication-label">The paper</span></div><h3 id="evidence-title"></h3><p id="evidence-authors"></p><p id="source-note"></p><a id="paper-link" target="_blank" rel="noopener noreferrer"><span id="source-label">Read the paper</span> <i data-icon="external"></i></a></section>
-  <div class="next-row"><div><span class="kicker">Coming up</span><strong id="next-title"></strong></div><div class="lesson-actions"><button id="prev">Previous</button><button id="next">Complete &amp; continue</button></div></div>
- </section>
- <section id="comparison" tabindex="-1" aria-label="Model families" hidden></section>
-</main>
-<footer><div class="wrap"><span>Neural Atlas <b>/</b> D33 AI</span><a href="https://github.com/D33Ai/modern-ai-papers-in-3d-a-visual-guide" target="_blank" rel="noopener noreferrer">View source on GitHub</a><button id="footer-index">Slide index</button></div></footer>
-<dialog id="resource-dialog"><div class="dialog-top"><h2 id="dialog-title"></h2><button class="icon-button" id="close-dialog" aria-label="Close dialog"><i data-icon="close"></i></button></div><div id="dialog-content"></div></dialog>
-<noscript>This guide requires JavaScript to run its interactive simulations.</noscript>
-</body></html>
+      <div class="chapter-picker">
+        <label for="slide-select">Chapter index</label>
+        <select id="slide-select"></select>
+      </div>
+    </div>
+  </header>
+
+  <main class="measure" id="exhibit" tabindex="-1">
+    <article class="chapter" aria-labelledby="chapter-title">
+      <header class="chapter-heading">
+        <span class="folio" id="slide-count"></span>
+        <h1 id="chapter-title"></h1>
+        <p id="chapter-intro"></p>
+      </header>
+
+      <figure class="theatre" id="stage-wrap">
+        <canvas id="stage" tabindex="0" aria-label="Interactive 3D scene" aria-describedby="figure-label caption-body">Your browser needs canvas support to display this scene.</canvas>
+        <figcaption id="figure-label"></figcaption>
+      </figure>
+
+      <section class="chapter-caption" aria-labelledby="caption-title">
+        <div class="caption-story" aria-live="polite" aria-atomic="true">
+          <div class="caption-head">
+            <span id="step-count"></span>
+            <h2 id="caption-title"></h2>
+          </div>
+          <p id="caption-body"></p>
+        </div>
+        <div class="chapter-actions">
+          <button type="button" id="run">Run</button>
+          <button type="button" id="next">Next</button>
+        </div>
+      </section>
+    </article>
+    <section id="compare-panel" aria-label="Compare model families" hidden></section>
+
+    <aside class="research" aria-label="Sources">
+      <div class="research-current">
+        <a id="paper-link" target="_blank" rel="noopener noreferrer"><span id="paper-title"></span></a>
+        <p id="paper-note"></p>
+      </div>
+      <details id="archive">
+        <summary>Reading list</summary>
+        <div id="archive-links"></div>
+      </details>
+    </aside>
+  </main>
+  <noscript><p class="measure no-script">Enable JavaScript to explore the interactive chapters.</p></noscript>
+</body>
+</html>
