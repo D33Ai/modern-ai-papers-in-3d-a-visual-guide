@@ -45,9 +45,19 @@ function draw(scene, state, time) {
   scene.sphere(path[Math.floor((time*.54%1)*24)],.10,brass,{glow:1});
 }
 export const generation = {
-  id:'gpt3', short:'Language models', title:'Write a surf report, one word at a time.',
+  id:'generation', short:'Generation', title:'Write a surf report, one word at a time.',
   year:2020, authors:'Tom B. Brown et al.',paper:'Language Models are Few-Shot Learners',
   sourceUrl:'https://arxiv.org/abs/2005.14165',
+  sceneTitle:'How a word becomes the next input',
+  description:'GPT-3 used a neural network to estimate which token might come next. This small example counts words in ten invented surf reports so you can follow the same generation loop by eye.',
+  experiment:'Look at the endings after “The waves break over.” Which would you choose? The relative bar heights show how often each ending appears.',
+  formula:'next-word share = matching reports with this ending ÷ all reports matching the line',
+  formulaNote:'Each bar uses only the reports that still match the words on screen. Picking the tallest bar is one way to generate text. A model can also sample from the choices.',
+  question:'Why can the percentages change after the model adds a word?',
+  answer:'That word becomes part of the input. The list of reports that share the new beginning can have a different mix of endings.',
+  controls:[{key:'position',type:'range',label:'Words already added',value:0,min:0,max:2,step:1}],
+  legend:[['Most frequent ending',ocean],['Other endings',linen],['Word fed back',brass]],
+  insight(s){return this.guide[s.position].body},
   guide:[
     {title:'Start with “The waves”',body:'Seven of our ten example reports continue with “break.” The model picks that word and adds it to the line. The curved path shows the word feeding back in.',state:{position:0}},
     {title:'Read what you just wrote',body:'The line now reads “The waves break.” Six of the seven matching reports continue with “over.” The model uses its longer sentence to pick the next word.',state:{position:1}},

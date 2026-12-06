@@ -1,83 +1,46 @@
-import { data, neuron, backprop } from './labs/origins.js';
 import { network } from './labs/network.js';
 import { tokens } from './labs/tokens.js';
-import { attention, resnet } from './labs/early.js';
 import { transformer } from './labs/transformer.js';
 import { training } from './labs/training.js';
+import { resnet, attention } from './labs/early.js';
+import { bert, scaling, gpt3 } from './labs/middle.js';
+import { diffusion, lora, rlhf } from './labs/later.js';
+
+import { data, neuron, backprop } from './labs/origins.js';
 import { generation } from './labs/generation.js';
 import { vision, multimodal } from './labs/vision.js';
-import { rlhf, diffusion, lora } from './labs/later.js';
-import { gpt3, scaling, bert } from './labs/middle.js';
 import { familiesLab } from './families.js';
 
-export const labs = [data,neuron,network,backprop,tokens,attention,transformer,training,generation,vision,multimodal,rlhf];
-export const slides = [...labs, familiesLab];
-export const archiveLabs = [resnet,bert,scaling,{...gpt3,id:'fewshot'},lora,diffusion];
+export const chapters = [
+  {title:'Build a network', lessons:[network,resnet,tokens]},
+  {title:'Give words context', lessons:[attention,transformer,bert]},
+  {title:'Teach a language model', lessons:[training,scaling,gpt3]},
+  {title:'Adapt and generate', lessons:[lora,rlhf,diffusion]},
+  {title:'Model comparison & more', lessons:[familiesLab,data,neuron,backprop,generation,vision,multimodal]}
+];
 
-export const story = {
-  data: {
-    name:'Training data', title:'It starts with examples.',
-    intro:'A surf report records what someone wrote. A photograph records what the camera saw. Both can become training data.',
-    source:'ImageNet showed the value of organizing images into labeled examples. These invented field notes and the illustrative photograph make a training set small enough to inspect.'
-  },
-  neuron: {
-    name:'One neuron', title:'Give two clues a vote.',
-    intro:'Wave height and wind can point in different directions. A neuron gives each clue a weight and combines them into one signal.',
-    source:'Rosenblatt’s perceptron combined weighted inputs with a threshold to make a decision. The surf test uses that simple rule.'
-  },
-  network: {
-    name:'Neural networks', title:'Connect the decisions.',
-    intro:'One reading can feed several neurons. Link those neurons together and their signals can become a single surf rating.',
-    source:'Chapter 6 of Deep Learning explains how layers of calculations build a prediction. The two hidden neurons here are small enough to follow by eye.'
-  },
-  backprop: {
-    name:'Learning from error', title:'A miss tells the network what to change.',
-    intro:'The surfer rated the session. The model guessed. The difference gives training a direction.',
-    source:'Rumelhart, Hinton and Williams showed how errors could be carried backward through a layered network to calculate how its weights should change.'
-  },
-  tokens: {
-    name:'Tokens & embeddings', title:'Give words a place in space.',
-    intro:'A model needs numbers to work with text. First it splits “surfboard” into pieces, then it looks up a set of numbers for each piece.',
-    source:'Bengio and colleagues learned numerical representations for whole words. This illustration extends the idea to word pieces and uses three hand-set coordinates so the positions are visible.'
-  },
-  attention: {
-    name:'Attention', title:'Which words belong together?',
-    intro:'In “The surfer rides waves,” the word “waves” helps explain “rides.” Attention lets each word borrow clues from the others.',
-    source:'Vaswani and colleagues used attention to build a translation model. The line widths here show the shares assigned by one simplified attention head.'
-  },
-  transformer: {
-    name:'Transformers', title:'Let the sentence change the word.',
-    intro:'A transformer passes what a word knows through attention and a small network. A model writing text can use only the words it has seen so far.',
-    source:'Attention Is All You Need introduced the encoder–decoder Transformer for translation. This miniature text generator shows a decoder-style block with hand-set weights.'
-  },
-  training: {
-    name:'Next-token training', title:'Hide the next word. Learn from the answer.',
-    intro:'Every finished surf report contains a practice question. Hide its ending and the model can check its own guess.',
-    source:'A Neural Probabilistic Language Model learned to predict words from earlier text. Our small exercise updates actual scores using ten invented reports for each wind condition.'
-  },
-  gpt3: {
-    name:'Language generation', title:'Write a surf report, one word at a time.',
-    intro:'A large language model can generate a whole passage by repeating one action. Predict the next piece of text, add it, and read again.',
-    source:'GPT-3 scaled autoregressive language modeling and demonstrated few-shot prompting. This scene uses counts from ten example reports to make the generation loop transparent. GPT-3 learned its probabilities with a neural network.'
-  },
-  vision: {
-    name:'Vision transformers', title:'Read a photograph in pieces.',
-    intro:'A vision transformer cuts an image into patches. Each patch supplies visual clues that can be combined into a description in numbers.',
-    source:'Dosovitskiy and colleagues showed that a transformer trained on image patches could recognize images at scale. Here sixteen large patches keep the sequence visible.'
-  },
-  multimodal: {
-    name:'Images & language', title:'Put pictures and words on the same map.',
-    intro:'A photo of a surfer and a caption about riding a wave describe the same moment. Training can teach their numerical descriptions to line up.',
-    source:'CLIP learned from paired images and text. The angles in this exhibit use hand-set vectors to demonstrate the matching calculation. Choosing a caption and generating one are different tasks.'
-  },
-  rlhf: {
-    name:'Human feedback', title:'Teach the model which answer helps.',
-    intro:'Two replies can describe the same swell. People can prefer an explanation in everyday words, and their choices can shape future replies.',
-    source:'InstructGPT used human demonstrations and ranked answers to shape model behavior. The two stacks illustrate how a preference and a penalty for changing too much can shift the odds.'
-  },
-  families: {
-    name:'Model families', title:'One wave, five different jobs.',
-    intro:'Start with the same surf session. What matters is what you give the model and what you ask it to produce.',
-    source:'The research examples and model sizes are described in the model-family notes. Categories can overlap, particularly when a single system works with both text and images.'
-  }
+export const bridges = {
+  network:'Two readings, wave height and water smoothness, feed a tiny network. Watch its surf rating change when it learns from a missed guess.',
+  resnet:'Trace the two paths. One carries the original signal. The other adds a correction. They meet at the output.',
+  tokens:'How does a model read “surfboard”? Split the word into pieces, then follow each piece to its place on the map.',
+  attention:'In “The surfer rides waves,” what is being ridden? The strongest line shows which word gives “rides” the most context in this example.',
+  transformer:'Follow “The waves break” through a transformer. Each word gathers clues from earlier words before the model guesses what comes next.',
+  bert:'What fits in “A bright ___ lit my desk”? Cover the right-hand clue and watch how the guesses change.',
+  training:'Cover the last word in a drink diary. The bars show what the model guesses before and after it checks the real endings.',
+  scaling:'The height of this surface measures prediction error. Move across it to see what more training text or a bigger model can buy.',
+  gpt3:'If 1 becomes 2, is the rule “double it” or “add one”? A second example can settle the question.',
+  lora:'A large model has many adjustable numbers. Watch a few small patterns combine to change a whole grid of them.',
+  rlhf:'Two answers explain the same orbit. Choose the one you prefer and watch how that feedback shifts the odds.',
+  diffusion:'Both clouds start as scattered points. Watch small corrections gather the right-hand cloud into a knot.',
+  families:'Five models look at the same surf session. Compare what each one receives with what it produces.',
+  data:'Read a surf log and cover its last word. The model gets a question to practice with, and the log already holds the answer.',
+  neuron:'Wave height and wind each get a vote. Watch one neuron add the votes and decide whether the conditions are worth a paddle.',
+  backprop:'The surfer gave the session an eight. The model guessed four. Follow the error back to the number the model can adjust.',
+  generation:'A language model writes one piece of text at a time. Follow the next three choices in a miniature collection of surf reports.',
+  vision:'A surfer sees a wave in one glance. A vision transformer starts with small rectangles of pixels and learns how they fit together.',
+  multimodal:'A surf photograph and its written caption describe the same moment. See how a model can give them matching directions in a shared space.'
 };
+
+export const coreLabs = chapters.slice(0,4).flatMap(chapter => chapter.lessons);
+export const labs = chapters.flatMap(chapter => chapter.lessons);
+export const chapterFor = lab => chapters.findIndex(chapter => chapter.lessons.includes(lab));

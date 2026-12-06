@@ -1,21 +1,26 @@
 import assert from 'node:assert/strict';
-import { labs, slides, archiveLabs, story } from '../docs/course.js';
+import { labs, coreLabs, chapters, chapterFor, bridges } from '../docs/course.js';
 import { families } from '../docs/families.js';
 import { resnet, attention } from '../docs/labs/early.js';
 import { diffusion, lora } from '../docs/labs/later.js';
 
-const order = ['data', 'neuron', 'network', 'backprop', 'tokens', 'attention', 'transformer',
-               'training', 'gpt3', 'vision', 'multimodal', 'rlhf'];
-const archivedIds = ['resnet', 'bert', 'scaling', 'lora', 'diffusion', 'fewshot'];
-assert.deepEqual(labs.map(lab => lab.id), order);
-assert.deepEqual(archiveLabs.map(lab => lab.id).sort(), archivedIds.sort());
-assert.deepEqual(slides.map(lab => lab.id), [...order, 'families']);
-for (const lab of slides) {
-  const {name, title, intro, source} = story[lab.id];
-  assert.ok([name, title, intro, source].every(text => text?.trim()), lab.id + ' missing narration');
-}
-const lessons = [...slides, ...archiveLabs];
-assert.equal(new Set(lessons.map(lab => lab.id)).size, lessons.length);
+const groups = [
+  ['network', 'resnet', 'tokens'],
+  ['attention', 'transformer', 'bert'],
+  ['training', 'scaling', 'gpt3'],
+  ['lora', 'rlhf', 'diffusion'],
+  ['families', 'data', 'neuron', 'backprop', 'generation', 'vision', 'multimodal']
+];
+assert.deepEqual(chapters.map(group => group.lessons.map(lab => lab.id)), groups);
+assert.deepEqual(coreLabs.map(lab => lab.id), groups.slice(0, 4).flat());
+assert.deepEqual(labs.map(lab => lab.id), groups.flat());
+chapters.forEach((group, index) => {
+  for (const lab of group.lessons) {
+    assert.equal(chapterFor(lab), index);
+    assert.ok(bridges[lab.id]?.trim(), 'Missing introduction for ' + lab.id);
+  }
+});
+const lessons = labs;
 
 // Exercise the coordinates passed to the 3D renderer in compact and wide layouts.
 function checkGeometry(lab, state, width) {
@@ -56,7 +61,14 @@ function checkGeometry(lab, state, width) {
 let examples = 0;
 for (const lab of lessons) {
   assert.ok(lab.guide.length >= 2, lab.id + ' needs multiple film frames');
-  assert.ok(lab.paper && (lab.sourceUrl || lab.arxiv), lab.id + ' needs its source');
+  const textFields = ['short', 'title', 'paper', 'authors', 'sceneTitle', 'description',
+                      'experiment', 'formula', 'formulaNote', 'question', 'answer'];
+  for (const field of textFields) {
+    assert.ok(typeof lab[field] === 'string' && lab[field].trim(), lab.id + ' missing ' + field);
+  }
+  assert.ok(Number.isInteger(lab.year));
+  assert.ok(lab.legend.length && Array.isArray(lab.controls));
+  assert.ok(lab.sourceUrl || lab.arxiv, lab.id + ' needs its source');
   assert.equal(new URL(lab.sourceUrl || 'https://arxiv.org/abs/' + lab.arxiv).protocol, 'https:');
   const controls = lab.controls || [];
   for (const stop of lab.guide) {
@@ -92,7 +104,7 @@ assert.equal(byId.data.metrics({view: 'check'})[1][1], 'choppy');
 assert.equal(numberAt(byId.neuron, {wave: 2, wind: 4}, 1), 0);
 assert.equal(numberAt(byId.neuron, {wave: 3, wind: 4}, 1), 1);
 assert.equal(numberAt(byId.backprop, {phase: 'update', pace: 'medium'}, 1), 6);
-assert.equal(byId.gpt3.metrics({position: 2})[0][1], 'sand');
+assert.equal(byId.generation.metrics({position: 2})[0][1], 'sand');
 // Mean RGB of the second square in the surf print's second row.
 assert.equal(byId.vision.metrics({stage: 'photo', patch: 6})[1][1], '84 · 99 · 83');
 assert.ok(numberAt(byId.multimodal, {view: 'space', caption: 'surf'}, 1)
@@ -101,8 +113,8 @@ assert.equal(numberAt(byId.network, { feet: 4, weight: 0.5 }, 1), 6);
 assert.equal(numberAt(byId.network, { feet: 4, weight: 1 }, 1), 8);
 assert.deepEqual(byId.tokens.metrics({ word: 'surfboard', index: '2' }),
                  byId.tokens.metrics({ word: 'skateboard', index: '2' }));
-assert.ok(numberAt(byId.training, { context: 'offshore', steps: 3 }, 0)
-        < numberAt(byId.training, { context: 'offshore', steps: 0 }, 0));
+assert.ok(numberAt(byId.training, { context: 'breakfast', steps: 3 }, 0)
+        < numberAt(byId.training, { context: 'breakfast', steps: 0 }, 0));
 assert.equal(numberAt(byId.transformer, { position: '1', view: 'attend' }, 0), 2);
 assert.equal(numberAt(resnet, { skip: 'on', gain: 0 }, 1), 1);
 assert.equal(numberAt(resnet, { skip: 'off', gain: 0 }, 1), 0);
@@ -113,12 +125,12 @@ assert.equal(numberAt(byId.bert, { context: 'left', ending: 'desk' }, 1), 33);
 assert.equal(numberAt(byId.bert, { context: 'both', ending: 'desk' }, 1), 80);
 assert.ok(numberAt(byId.scaling, { params: 9, tokens: 10 }, 0)
         < numberAt(byId.scaling, { params: 9, tokens: 8 }, 0));
-assert.equal(numberAt(byId.fewshot, { task: 'double', shots: 2 }, 0), 1);
-assert.equal(numberAt(byId.fewshot, { task: 'double', shots: 2 }, 1), 8);
+assert.equal(numberAt(byId.gpt3, { task: 'double', shots: 2 }, 0), 1);
+assert.equal(numberAt(byId.gpt3, { task: 'double', shots: 2 }, 1), 8);
 assert.ok(numberAt(byId.rlhf, { preference: 'words', beta: 3 }, 0)
         < numberAt(byId.rlhf, { preference: 'words', beta: 0.4 }, 0));
 assert.equal(numberAt(lora, { rank: 4, view: 'update' }, 1), 0);
 for (const seed of ['19', '42', '73']) {
   assert.equal(numberAt(diffusion, { step: 32, seed }, 1), 0);
 }
-console.log(`Checked ${labs.length} main scenes, ${archiveLabs.length} original study links and ${examples} guided settings at three scene widths.`);
+console.log(`Checked ${coreLabs.length} core lessons, ${labs.length-coreLabs.length} comparison and additional studies, and ${examples} guided settings at three scene widths.`);

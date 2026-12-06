@@ -56,7 +56,7 @@ const stops = [
   {
     title:'Find the board in the photo',
     body:'Point at the surfboard. A large vision model built for segmentation marks the pixels belonging to the board. The mint shape on the right is that selection, enlarged so you can see its edges.',
-    input:'Photo + point', output:'Board outline'
+    input:'Photo + point', output:'Board-shaped mask'
   },
   {
     title:'Ask about what you see',
@@ -71,8 +71,9 @@ const stops = [
 ]
 
 const palette = {
-  photo:'#59a8b0', note:'#dda16d', text:'#ffc597', mask:'#82e0bf',
-  layer:'#9189be', layerEdge:'#c5bddf', base:'#384054', frame:'#65778a', dark:'#263041'
+  input:'#b5a3ff', inputEdge:'#dbd0ff', model:'#d89374',
+  modelEdge:'#ffd4b4', output:'#80dcca', outputEdge:'#bff7e8',
+  base:'#3a364b', mountEdge:'#787286', page:'#3b384b'
 }
 const photoURL = new URL('./surf-study.webp', import.meta.url).href
 const noteX = -3.55
@@ -86,9 +87,8 @@ function selectedIndex(state) {
 
 function words(scene, x, y, text, options={}) {
   scene.label([x, y, options.z ?? faceZ], text, {
-    color:options.color || '#fff0d9', weight:options.weight || 600,
-    size:options.size || (scene.width<520?12:15), leader:false,
-    fontFamily:'Inter, system-ui, sans-serif', ...options
+    color:'#f1edf9', weight:550, size:scene.width<520?11:14, leader:false,
+    ...options
   })
 }
 
@@ -96,7 +96,7 @@ function words(scene, x, y, text, options={}) {
 // share the same plane, so the pointer tracks the board when the camera orbits.
 function plate(scene,x,w,h,face,edge) {
   scene.box([x,.12,0],[w,h,.18],face,{edge})
-  scene.box([x,.12-h/2-.11,0],[w*.87,.2,.69],palette.base,{edge:'#75818a'})
+  scene.box([x,.12-h/2-.11,0],[w*.87,.2,.69],palette.base,{edge:palette.mountEdge})
 }
 
 function corners(x,w,h,z=.105) {
@@ -110,7 +110,7 @@ function markOnPhoto(u,v,z=.122) {
 }
 
 function photo(scene,point) {
-  plate(scene,noteX,printWidth+.16,printHeight+.15,'#c2b69e','#ead5ab')
+  plate(scene,noteX,printWidth+.16,printHeight+.15,'#847a9d',palette.inputEdge)
   scene.imageQuad(corners(noteX,printWidth,printHeight),loadTexture(photoURL))
   if(point) {
     // The board is at (335, 236) on a 630 × 420 reference print.
@@ -123,24 +123,22 @@ function photo(scene,point) {
 }
 
 function paperCard(scene,x,lines,color) {
-  plate(scene,x,3.05,1.94,'#344050',color)
+  plate(scene,x,3.05,1.94,palette.page,color)
   // A fold and a short rule give the text a visible page to sit on.
   scene.poly([[x+.93,1.07,.115],[x+1.51,.51,.115],[x+1.51,1.07,.115]],color,{edge:false})
   scene.line([[x-1.19,-.47,.13],[x-.37,-.47,.13]],color,1.65)
   const top=lines.length>1 ? .49 : .18
-  lines.forEach((text,i)=>words(scene,x,top-.72*i,text,{color:'#fff4df',z:.14,avoidOverlap:false}))
+  lines.forEach((text,i)=>words(scene,x,top-.72*i,text,{z:.14,avoidOverlap:false}))
 }
 
 function modelStack(scene,index) {
   const layers=[6,2,4,4,4][index]
-  const color=index===2?palette.photo:index===4?'#bd8e69':palette.layer
-  const edge=index===2?'#b9e1dd':index===4?'#f8ce9b':palette.layerEdge
   for(let i=0;i<layers;i++){
     const y=-.68+i*.22
-    scene.box([0,y,0],[1.47,.15,1.28],index===3 && i%2 ? palette.photo:color, {edge})
+    scene.box([0,y,0],[1.47,.15,1.28],palette.model,{edge:palette.modelEdge})
   }
-  scene.box([0,-.89,0],[1.75,.2,1.52],palette.base,{edge:'#7d8292'})
-  words(scene,0,-1.38,families[index].code,{color:'#ede9f8',weight:700,background:'#303443'})
+  scene.box([0,-.89,0],[1.75,.2,1.52],palette.base,{edge:palette.mountEdge})
+  words(scene,0,-1.38,families[index].code,{color:palette.modelEdge,weight:650,background:'#2a2637'})
 }
 
 // Boundary points measured on the photographed board, magnified on the mask print.
@@ -154,51 +152,52 @@ function plotFrame(scene,edge) {
   // An open display frame keeps the map and mask visible from either side.
   const frame=corners(resultX,3.02,1.92,.06)
   scene.line([...frame,frame[0]],edge,1.3,{alpha:.84})
-  scene.box([resultX,-.95,0],[2.68,.2,.69],palette.base,{edge:'#75818a'})
+  scene.box([resultX,-.95,0],[2.68,.2,.69],palette.base,{edge:palette.mountEdge})
 }
 
 function mask(scene) {
-  plotFrame(scene,palette.mask)
+  plotFrame(scene,palette.output)
   const shape=boardEdge.map(([px,py])=>[resultX+(px-329)/65,.15-(py-234)/65,.13])
-  scene.poly(shape,'#7adbb6',{edge:'#d4ffde'})
+  scene.poly(shape,palette.output,{edge:palette.outputEdge})
 }
 
 function future(scene,t) {
-  plotFrame(scene,palette.photo)
+  plotFrame(scene,palette.output)
   for(let row=0;row<4;row++) {
     const points=Array.from({length:16},(_,i)=>{
       const s=i/15
       return [resultX-1.37+s*2.74,-.59+.31*row+.16*Math.sin(s*4+.45*row),.13]
     })
-    scene.line(points,'#6fa5a7',.85,{alpha:.68})
+    scene.line(points,'#998faa',.85,{alpha:.68})
   }
   const path=Array.from({length:17},(_,i)=>{
     const u=i/16
     return [resultX-1.03+2*u,-.39+.91*u*u,.18]
   })
-  scene.line(path,'#f2c899',2,{dashed:[3,4],arrowEnd:true,arrowSize:6})
-  scene.sphere(path[0],.09,palette.note)
+  scene.line(path,palette.output,2,{dashed:[3,4],arrowEnd:true,arrowSize:6})
+  scene.sphere(path[0],.09,palette.input)
   const end=path.at(-1)
   const ring=Array.from({length:25},(_,i)=>[end[0]+.14*Math.cos(i*Math.PI/12),end[1]+.14*Math.sin(i*Math.PI/12),.2])
-  scene.line(ring,'#c4f5d5',2)
-  scene.sphere(path[Math.floor(t*16)],.045,'#fff3ce',{glow:2})
+  scene.line(ring,palette.outputEdge,2)
+  scene.sphere(path[Math.floor(t*16)],.045,palette.outputEdge,{glow:2})
 }
 
 function transport(scene,x0,x1,t) {
   const route=[[x0,-.24,0],[x1,-.24,0]]
-  scene.line(route,'#c7b79c',1.6,{arrowEnd:true,arrowSize:6,alpha:.85})
-  scene.sphere([x0+(x1-x0)*t,-.24,0],.058,'#ffdfad',{glow:4})
+  const color = x0<0 ? palette.input : palette.output
+  scene.line(route,color,1.6,{arrowEnd:true,arrowSize:6,alpha:.85})
+  scene.sphere([x0+(x1-x0)*t,-.24,0],.058,color,{glow:4})
 }
 
 function draw(scene,state,time=0) {
   const index=selectedIndex(state), t=((time*.42)%1+1)%1
   if(index<2){
-    paperCard(scene,noteX,['Surfer.','Orange board.'],palette.note)
-    paperCard(scene,resultX,['A surfer rides','an orange board.'],palette.text)
+    paperCard(scene,noteX,['Surfer.','Orange board.'],palette.input)
+    paperCard(scene,resultX,['A surfer rides','an orange board.'],palette.output)
   } else {
     photo(scene,index===2)
     if(index===2) mask(scene)
-    if(index===3) paperCard(scene,resultX,['Orange.'],palette.text)
+    if(index===3) paperCard(scene,resultX,['Orange.'],palette.output)
     if(index===4) future(scene,t)
   }
   const small=scene.width<520, size=small?11:14
@@ -206,24 +205,46 @@ function draw(scene,state,time=0) {
     ['Field note','Written caption'],['Same field note','Written caption'],
     ['Photo + point','Board mask'],['Photo + question','Answer'],['Scene + action','Possible future']
   ]
-  words(scene,noteX,1.66,labels[index][0],{size,color:'#ffdfbd',weight:650})
-  words(scene,resultX,1.66,labels[index][1],{size,color:'#c9f7dd',weight:650})
-  if(index===3)words(scene,noteX,-1.53,'“What color?”',{size,background:'#283541'})
-  if(index===4)words(scene,noteX,-1.53,'Turn up the wave',{size,background:'#283541'})
+  words(scene,noteX,1.66,labels[index][0],{size,color:palette.inputEdge,weight:600})
+  words(scene,resultX,1.66,labels[index][1],{size,color:palette.outputEdge,weight:600})
+  if(index===3)words(scene,noteX,-1.53,'“What color?”',{size,background:'#2c2738'})
+  if(index===4)words(scene,noteX,-1.53,'Turn up the wave',{size,background:'#2c2738'})
   transport(scene,noteX+1.72,-.92,t)
   transport(scene,.99,resultX-1.61,(t+.5)%1)
   modelStack(scene,index)
 }
 
+const defaults = {familyIndex:0}
+
+function describe(state=defaults) {
+  return stops[selectedIndex(state)].body
+}
+
 export const familiesLab = {
   id:'families', short:'Model families', title:'Five models, one surf session',
-  sceneTitle:'Five models, one surf session', year:2021,
+  sceneTitle:'What goes in and what comes out', year:2021,
   paper:'On the Opportunities and Risks of Foundation Models',
   authors:'Rishi Bommasani and colleagues',
   sourceUrl:'https://arxiv.org/abs/2108.07258',
   description:'One surf session can become a caption, a selection of pixels or a prediction about the next moment. Follow what each model receives and what it gives back.',
+  experiment:'Compare the large and small language models. Can they write the same caption? Then try the large vision model and look at what replaces the sentence on the right.',
+  formula:'P(next scene | current scene, action)',
+  formulaNote:'For the world model, P means probability. The bar means “given.” A turn up the wave makes some future positions more likely than others.',
+  question:'A compact model looks at a surf photo and answers a question about the board. Which labels fit?',
+  answer:'It is a vision-language model because it connects pictures and words. It can also be small. Size and the kinds of information it handles describe different things.',
+  defaults,
+  controls:[{
+    key:'familyIndex',label:'Model family',type:'select',value:defaults.familyIndex,
+    options:families.map((f,i)=>[i,f.name])
+  }],
+  legend:[['Input',palette.input],['Model',palette.model],['Output',palette.output]],
   guide:stops.map((stop,i)=>({title:stop.title,body:stop.body,state:{familyIndex:i}})),
-  controls:[],
+  describe,
+  insight:describe,
+  metrics(state) {
+    const stop=stops[selectedIndex(state)]
+    return [['Receives',stop.input],['Returns',stop.output]]
+  },
   draw
 }
 

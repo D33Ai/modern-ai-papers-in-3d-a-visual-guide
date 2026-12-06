@@ -1,60 +1,43 @@
 # Attention Is All You Need · Modern AI in 3D
 
-**D33 · Foundations of deep learning**
+**Neural Atlas · D33 AI**
 
-A visual learner’s view of the math and structures that make up modern AI. This browser-based film starts with familiar examples and builds toward a model that can connect an image with a written description. Press **Run** to watch one idea unfold, then **Next** to move on. Each scene has a research credit so you can trace the idea back to its source.
+A visual learner’s view of the math and structures that make up modern AI. Start with a tiny neural network that predicts a surf rating. By the end of the twelve core lessons you can trace how a model represents words, shares information between them, learns to predict text and adapts to a task.
 
-## The twelve scenes
+## Explore the guide
 
-| Scene | Question to watch |
-| --- | --- |
-| 1 · Training data | What can a model learn from a collection of examples? |
-| 2 · A neuron | How can several inputs produce one number? |
-| 3 · A neural network | What happens when one neuron’s output feeds another? |
-| 4 · Learning from mistakes | How does a network decide which connections to adjust? |
-| 5 · Tokens and embeddings | How does a piece of a word become a point in space? |
-| 6 · Attention | Which words get the most say in how another word is understood? |
-| 7 · A transformer | How do attention and a small neural network work together to refine a prediction? |
-| 8 · Next-token training | How does seeing an actual ending change the odds for the next guess? |
-| 9 · Generating text | How does each new piece of a surf report become input for the next prediction? |
-| 10 · Vision | How does an image become information a model can work with? |
-| 11 · Vision and language | Which of three captions best matches a surf photograph, and how do their scores compare? |
-| 12 · Human feedback | What happens when people prefer one plausible answer over another? |
+Choose a chapter, then a lesson tab. **Run** plays the scene and **Next** moves to the next lesson. The caption explains what the shapes represent and which change to watch. On a phone, use the chapter menu above the tabs. Drag the 3D scene to look at it from another angle.
 
-The final scene compares a large language model, small language model, large vision model, vision-language model and world model. Each receives a different version of the same surf scene. Compare its input with its output. “Small” describes size, “vision” describes the information it uses, and “world model” describes its job of predicting how things change. The same system can fit more than one description.
-
-### Six optional paper studies
-
-The optional studies each have a direct link. To try one locally, append its link ending to the guide’s address.
-
-| Study | Link ending | Idea behind the scene |
+| Chapter | Three experiments | What to watch |
 | --- | --- | --- |
-| [ResNet](https://arxiv.org/abs/1512.03385) | `#resnet` | A layer can carry an original signal forward and add a learned correction. |
-| [BERT](https://arxiv.org/abs/1810.04805) | `#bert` | Both sides of a missing word give clues to its meaning. |
-| [Scaling laws](https://arxiv.org/abs/2001.08361) | `#scaling` | Model size and training data jointly affect prediction loss. |
-| [LoRA](https://arxiv.org/abs/2106.09685) | `#lora` | A few reusable patterns can describe an update to many weights. |
-| [Few-shot learning](https://arxiv.org/abs/2005.14165) | `#fewshot` | Two examples can narrow down a rule even while a model’s weights stay fixed. |
-| [Diffusion](https://arxiv.org/abs/2006.11239) | `#diffusion` | Repeated denoising can turn a cloud of points into structure. |
+| Build a network | Neural networks, ResNet, tokens | A link’s weight changes a surf rating. A shortcut keeps a signal intact. A piece of a word becomes a point in space. |
+| Give words context | Attention, transformers, BERT | Follow the information into one word. Trace the word through a transformer. See a prediction change when the clue after a blank appears. |
+| Teach a language model | Next-token training, scaling laws, GPT-3 | Predictions begin to match a drink diary. More data changes a model’s expected loss. A second example in a prompt can settle an ambiguous rule. |
+| Adapt and generate | LoRA, human feedback, diffusion | Combine simple patterns into a larger weight update. See preferences shift the odds of an answer. Watch noise give way to a knot. |
+
+After the twelfth lesson, compare five model families against one surf scene. What goes in, and what comes out? A language model can caption a written note. A vision model can mark the board’s pixels. A world model can predict where a rider might go after a turn.
+
+The fifth chapter, **Model comparison & more**, also holds six optional studies. They cover how to organize training data, combine inputs in a single neuron, use a prediction error to update a weight, generate text one piece at a time, divide a photo into patches and compare an image with possible captions. The surf photograph was generated for the guide. Direct links open a lesson, including `#gpt3` for learning from a prompt and `#generation` for the surf-report generator.
 
 ## Run locally
 
-From the project directory, start a local server with Python 3.
+Start a local server from the project directory with Python 3.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
-Open [the local guide](http://127.0.0.1:8000/). The JavaScript modules, artwork and font ship with the site. A static web host can serve the same `docs/` folder. For GitHub Pages, open **Settings → Pages → Deploy from a branch** and select **main /docs**.
+Open [the local guide](http://127.0.0.1:8000/). The site ships with its font, artwork and JavaScript modules. A static web host can serve the same `docs/` folder. For GitHub Pages, open **Settings → Pages → Deploy from a branch** and select **main /docs**.
 
-## Check the scenes
+## Check the guide
 
-With Node.js 22.7 or later, run the checks from the project directory.
+With Node.js 22.7 or newer, check the lesson data, geometry and numerical examples.
 
 ```sh
 node tests/check-lessons.mjs
 ```
 
-The checks exercise the scene order, guided states, 3D geometry, model-family comparisons and numerical examples. To check the actual browser playback and legacy links at 320, 390 and 1280 pixels, install Playwright for Python and Chromium. Run these commands from the same directory.
+To exercise the navigation and scene controls in Chromium at 320, 390 and 1280 pixels, run the browser checks with Python and Playwright.
 
 ```sh
 python3 -m pip install playwright
@@ -62,10 +45,21 @@ python3 -m playwright install chromium
 python3 tests/check-browser.py
 ```
 
-## What the pictures measure
+## What the scenes measure
 
-The browser uses small teaching models so you can follow the arithmetic. The attention scene, for instance, turns match scores into shares that sum to one. The next-token scene adjusts a small set of scores to better predict the ends of surf reports. In the vision scene, each of sixteen patches carries the average red, green and blue values of its actual pixels. A trained vision transformer learns richer features. Sources in the guide describe how researchers trained the full systems.
+The attention scene converts match scores into shares that add up to one. Its vectors are small enough to compare by eye. The training scene adjusts scores after seeing which drinks occur in a sample diary. The scaling scene evaluates a fit from the original research. In the vision study, each patch carries the average red, green and blue of its own pixels. These small examples let you inspect a calculation and see its effect. Each lesson links to its source for the full training method and results.
 
 ## Research and credits
 
-D33 AI created the film and simulations. The surf image was generated for this guide. Sources include [The Perceptron](https://doi.org/10.1037/h0042519), [Learning Representations by Back-Propagating Errors](https://www.nature.com/articles/323533a0), [Deep Learning](https://www.deeplearningbook.org/), [A Neural Probabilistic Language Model](https://jmlr.org/papers/v3/bengio03a.html), [Attention Is All You Need](https://arxiv.org/abs/1706.03762), [Language Models Are Few-Shot Learners](https://arxiv.org/abs/2005.14165), [An Image Is Worth 16×16 Words](https://arxiv.org/abs/2010.11929) and [Training Language Models to Follow Instructions with Human Feedback](https://arxiv.org/abs/2203.02155). Inter is included under the [SIL Open Font License](docs/inter-license.txt).
+| Paper | Idea used in the guide |
+| --- | --- |
+| [Deep Residual Learning for Image Recognition](https://arxiv.org/abs/1512.03385) | Add a learned correction to a signal carried forward. |
+| [Attention Is All You Need](https://arxiv.org/abs/1706.03762) | Mix information across tokens using attention. |
+| [BERT](https://arxiv.org/abs/1810.04805) | Use the context on both sides to recover missing text. |
+| [Scaling Laws for Neural Language Models](https://arxiv.org/abs/2001.08361) | Relate model size and training data to prediction loss. |
+| [Language Models Are Few-Shot Learners](https://arxiv.org/abs/2005.14165) | Use examples in the prompt to specify a task. |
+| [Denoising Diffusion Probabilistic Models](https://arxiv.org/abs/2006.11239) | Generate samples by repeatedly removing noise. |
+| [LoRA](https://arxiv.org/abs/2106.09685) | Describe a weight update with a few reusable patterns. |
+| [Training Language Models to Follow Instructions with Human Feedback](https://arxiv.org/abs/2203.02155) | Steer responses with preferences between alternatives. |
+
+D33 AI created the guide. Inter is distributed under the [SIL Open Font License](docs/inter-license.txt).

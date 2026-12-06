@@ -1,4 +1,4 @@
-"""Check public entry points and film playback at phone and desktop widths."""
+"""Check public entry points and chapter navigation and guided scenes at phone and desktop widths."""
 import os
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -16,50 +16,77 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 
 def check_width(browser, url, width):
-    page = browser.new_page(viewport={"width": width, "height": 850}, reduced_motion="reduce")
+    height = {320: 568, 390: 844, 1280: 850}[width]
+    page = browser.new_page(viewport={'width': width, 'height': height}, reduced_motion='reduce')
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    # Advance the film clock quickly while still painting each guided state.
+    # Speed up elapsed time for the automatic training sequence while painting its frames.
     page.add_init_script("""
-        const originalRAF = window.requestAnimationFrame.bind(window);
-        window.requestAnimationFrame = callback => originalRAF(time => callback(time * 120));
+        const browserFrame = window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame = callback => browserFrame(timestamp => callback(timestamp * 30));
     """)
     page.goto(url)
-    select = page.locator("#slide-select")
-    select.locator("option").first.wait_for(state="attached")
-    main, studies = select.locator("optgroup").evaluate_all(
-        "(groups) => groups.map(group => [...group.children].map(option => option.value))"
-    )
-    assert len(main) == 13 and len(studies) == 6
-    assert main[0] == "data" and main[-1] == "families"
+    chapters = page.locator("#chapter-select")
+    chapters.locator("option").first.wait_for(state="attached")
+    groups = ["network resnet tokens", "attention transformer bert",
+              "training scaling gpt3", "lora rlhf diffusion",
+              "families data neuron backprop generation vision multimodal"]
+    assert chapters.locator("option").count() == len(groups)
     visited = 0
-    for chapter in main + studies:
-        if chapter in studies:
-            page.goto(f"{url}#{chapter}")
-        assert select.input_value() == chapter
-        assert page.locator("#paper-link").get_attribute("href").startswith("https://")
-        assert page.locator("#chapter-title").inner_text().strip()
-        assert page.locator("#stage").is_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, chapter)
-        page.evaluate("""() => {
-            const label = document.querySelector('#step-count');
-            window.stepsSeen = new Set([label.textContent]);
-            window.stepObserver?.disconnect();
-            window.stepObserver = new MutationObserver(() => window.stepsSeen.add(label.textContent));
-            window.stepObserver.observe(label, {childList: true, subtree: true});
-        }""")
-        page.locator("#run").click()
-        page.wait_for_function("document.querySelector('#run').title.includes('again')")
-        current, total = map(int, page.locator("#step-count").inner_text().split("/"))
-        assert current == total == page.evaluate("window.stepsSeen.size"), (width, chapter)
-        visited += total
-        if chapter == "families":
-            assert page.locator("#compare-panel").is_visible()
-            assert page.locator("#compare-panel [data-family-index]").count() == 5
-        page.locator("#next").click()
+    for index, ids in enumerate(groups):
+        if chapters.is_visible():
+            chapters.select_option(str(index))
+        else:
+            page.locator("#chapters button").nth(index).click()
+        tabs = page.locator("#tabs [role=tab]:visible")
+        actual = tabs.evaluate_all("(els) => els.map(e => e.id.replace(/^tab-/, ''))")
+        assert actual == ids.split(), (width, actual)
+        for lesson in ids.split():
+            tab = page.locator("#tab-" + lesson)
+            tab.click()
+            assert tab.get_attribute("aria-selected") == "true"
+            assert page.locator("#lesson-title").inner_text().strip()
+            assert page.locator("#stage").is_visible()
+            assert page.locator("#paper-link").get_attribute("href").startswith("https://")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, lesson)
+            play = page.locator("#play")
+            play.click()
+            assert "pause" in (play.get_attribute("aria-label") or play.inner_text()).lower()
+            play.click()
+            if page.locator("#start-guide").is_visible():
+                page.locator("#start-guide").click()
+            captions = []
+            while page.locator("#guide-next").is_visible():
+                caption = page.locator("#guide-title").inner_text()
+                assert caption and caption not in captions, (width, lesson, caption)
+                captions.append(caption)
+                page.locator("#guide-next").click()
+            assert len(captions) >= 3, (width, lesson)
+            visited += len(captions)
+    def open_lesson(anchor, expected):
+        page.goto(url + "#" + anchor)
+        assert page.locator("#tab-" + expected).get_attribute("aria-selected") == "true"
+
+    open_lesson("fewshot", "gpt3")
+    open_lesson("diffusion", "diffusion")
+    page.locator("#next-lesson").click()
+    assert page.locator("#tab-families").get_attribute("aria-selected") == "true"
+    page.locator("#next-lesson").click()
+    assert page.locator("#tab-network").get_attribute("aria-selected") == "true"
+    page.goto(url + "#training")
+    assert page.locator("#tab-training").get_attribute("aria-selected") == "true"
+    assert page.locator("#play").get_attribute("aria-label") == "Run training"
+    page.locator("#play").click()
+    page.wait_for_function("document.querySelector('#play').getAttribute('aria-label') === 'Replay'")
+    page.locator("#play").click()
+    assert page.locator("#play").get_attribute("aria-label") == "Pause"
+    page.locator("#play").click()
+    page.locator("#tab-training").focus()
+    page.keyboard.press("ArrowRight")
+    assert page.locator("#tab-scaling").get_attribute("aria-selected") == "true"
     assert not errors, errors
     page.close()
-    print(f"{width}px · {len(main)} main chapters, {len(studies)} paper studies, {visited} captions", flush=True)
+    print(f"{width}px · {len(groups)} chapters and {visited} guided captions", flush=True)
 
 
 if __name__ == "__main__":

@@ -83,7 +83,7 @@ const feedPath = [[inputX + 0.89, portY, 0.18], [-0.88, portY, 0.18]]
 const editPath = [[0.88, portY, 0.18], join]
 const outputPath = [join, [outputX - 0.89, portY, 0.18]]
 
-function cable(scene, points, color, strength) {
+function cable(scene, points, color, strength, time, phase) {
   const width = 2.4 + Math.min(1, strength) * 2.4
   if (strength === 0) {
     scene.line(points, '#7D7894', 1.4, { dashed: true, alpha: 0.72 })
@@ -92,19 +92,12 @@ function cable(scene, points, color, strength) {
   scene.line(points, color, width + 3.0, { alpha: 0.14 })
   scene.line(points, mix(INK, color, 0.65), width)
   scene.line(points, mix(color, '#FFFFFF', 0.30), Math.max(1, width * 0.38))
-}
-
-// These two paths start together and arrive at the adder on the same beat.
-// The packet past the junction represents their sum, including the zero cases.
-const editRoute = [
-  ...sample(13,t=>pointOnPath(feedPath,t)),
-  ...sample(10,t=>[-0.88+1.76*t,portY+0.50*Math.sin(Math.PI*t),0.18]),
-  ...sample(13,t=>pointOnPath(editPath,t))
-]
-
-function signal(scene, path, phase, amount, color) {
-  if (amount <= 0) return
-  scene.sphere(pointOnPath(path,phase),0.075+0.075*Math.sqrt(amount),color,{glow:6})
+  const n = points.length > 2 ? 2 : 1
+  for (let i = 0; i < n; i++) {
+    const t = (time * 0.30 + i / n + phase) % 1
+    scene.sphere(pointOnPath(points, t), 0.065 + 0.035 * Math.min(1, strength),
+      mix(color, '#FFFFFF', 0.65), { glow: 6 })
+  }
 }
 
 function residualValues(state) {
@@ -134,7 +127,7 @@ export const resnet = {
     { key: 'gain', label: 'Edit strength', type: 'range', min: 0, max: 1, step: 0.05, value: 0.40, format: n => Math.round(100 * Number(n)) + '%' }
   ],
   guide: [
-    { title: 'Keep the original', body: 'The edit tray is empty. Follow a pulse over the purple bridge and through the plus sign. The ridge on the right is a copy of the ridge on the left.', state: { skip: 'on', gain: 0 } },
+    { title: 'Keep the original', body: 'The edit tray is empty. Follow the purple shortcut to see how the last ridge matches the first.', state: { skip: 'on', gain: 0 } },
     { title: 'Add an edit', body: 'Each output column gains an orange cap. The tallest purple column was 1.00 high, so a 65% edit takes it to 1.65.', state: { skip: 'on', gain: 0.65 } },
     { title: 'Cut the shortcut', body: 'The purple part disappears from the output. The orange edit still gets through, leaving a peak of 0.65.', state: { skip: 'off', gain: 0.65 } }
   ],
@@ -157,19 +150,10 @@ export const resnet = {
     drawFeatureMap(scene, 0, 0, gain)
     drawFeatureMap(scene, outputX, active ? 1 : 0, gain)
 
-    cable(scene, feedPath, carryColor, 1)
-    cable(scene, carryPath, carryColor, active ? 1 : 0)
-    cable(scene, editPath, editColor, gain)
-    const sumColor = gain && active ? '#FFE0CA' : active ? carryColor : editColor
-    cable(scene, outputPath, sumColor, out)
-    const cycle = time*0.38%1
-    if (cycle < 0.79) {
-      const phase = cycle/0.79
-      signal(scene,carryPath,phase,active?1:0,'#D8D0FF')
-      signal(scene,editRoute,phase,phase<0.35?1:gain,phase<0.35?carryColor:editColor)
-    } else {
-      signal(scene,outputPath,(cycle-0.79)/0.21,out,sumColor)
-    }
+    cable(scene, feedPath, carryColor, 1, time, 0.15)
+    cable(scene, carryPath, carryColor, active ? 1 : 0, time * 0.56, 0.17)
+    cable(scene, editPath, editColor, gain, time, 0.37)
+    cable(scene, outputPath, gain && active ? '#FFE0CA' : active ? carryColor : editColor, out, time, 0.10)
     scene.sphere(join, 0.22, '#444055', { glow: 4 })
     scene.label(join, '+', { size: 13, weight: 700, color: '#FFFBEE', avoidOverlap: false })
     const w = scene.width || 800
@@ -270,8 +254,8 @@ export const attention = {
     { key: 'temperature', label: 'Attention temperature', type: 'range', min: 0.25, max: 3, step: 0.05, value: 1, format: n => Number(n).toFixed(2) }
   ],
   guide: [
-    { title: 'Spread the attention', body: 'Several words help explain “rides.” Follow their paths into the orange word. The short bar beside it adds up each word’s share times the value it carries.', state: { query: 'rides', temperature: 3 } },
-    { title: 'Sharpen the focus', body: '“Waves” now carries almost the entire blend. Its example value is 1.00, so the bar beside “rides” fills nearly to the end.', state: { query: 'rides', temperature: 0.45 } },
+    { title: 'Spread the attention', body: 'At high temperature, several words help update “rides.” Each column shows the share carried along its path.', state: { query: 'rides', temperature: 3 } },
+    { title: 'Sharpen the focus', body: 'Lowering the temperature keeps the same word matches but magnifies their differences. The “waves” column now carries almost the entire blend.', state: { query: 'rides', temperature: 0.45 } },
     { title: 'Read a different word', body: 'Keep the temperature low and switch to “surfer.” The bright path moves to “rides,” because a different receiving word asks for different information.', state: { query: 'surfer', temperature: 0.45 } }
   ],
   metrics(state) {
@@ -284,7 +268,7 @@ export const attention = {
     return '“' + tokens[best] + '” gets ' + share + ' of the say in how “' + state.query + '” is read. The four weighted values combine to give ' + mixed.toFixed(2) + '.'
   },
   draw(scene, state, time) {
-    const { index, weights, best, mixed } = attentionValues(state)
+    const { index, weights, best } = attentionValues(state)
     const w = scene.width || 800
     const small = w < 500
     const words = []
@@ -315,32 +299,12 @@ export const attention = {
     }
     scene.sphere(receiver, 0.35, CORAL, { glow: 8 })
     receiverRing(scene, 0.55, receiver[1] - 0.06, '#FFBA98')
-    // Unlike the input columns (shares), the output fills by share × word value.
-    const railStart = 0.49, railLength = 2.62, railY = receiver[1], railZ = receiver[2]
-    scene.line([[railStart,railY,railZ],[railStart+railLength,railY,railZ]],'#6D6275',2)
-    let filled = 0
-    weights.forEach((weight,j)=>{
-      const segment = railLength*weight*values[j]
-      if (segment > 0.009) {
-        scene.box([railStart+filled+segment/2,railY,railZ],[segment,0.21,0.26],
-          j===best?TEAL:LILAC,{edge:'#E6DBF8',edgeWidth:0.5})
-      }
-      filled += segment
-    })
-    scene.sphere([railStart+filled,railY,railZ],0.092,'#FFF1D9',{glow:3})
-    scene.label([railStart+railLength*0.72,railY+0.46,railZ],(small?'Mix ':'Blend ')+mixed.toFixed(2),
-      {size:small?10:12,color:'#FFE1C8',weight:650})
     scene.label([receiver[0], receiver[1] + 0.64, receiver[2]], 'Reading “' + tokens[index] + '”',
       { size: small ? 12 : 14, weight: 600, color: '#FFDDC7' })
     for (let j = 0; j < words.length; j++) {
       const accent = j === best ? '#B0FAE8' : '#DAD3F6'
-      if (small) {
-        const name = tokens[j]+(j===best?' '+shareText(weights[j]):'')
-        scene.label(words[j],name,{size:11,weight:600,color:accent,offsetY:4})
-      } else {
-        scene.label(words[j], tokens[j], { size: 15, weight: 600, color: '#F2EEFF' })
-        scene.label(words[j], shareText(weights[j]), { offsetY: 19, size: 13, color: accent })
-      }
+      scene.label(words[j], tokens[j], { size: small ? 12 : 15, weight: 600, color: '#F2EEFF' })
+      scene.label(words[j], shareText(weights[j]), { offsetY: small ? 15 : 19, size: small ? 11 : 13, color: accent })
     }
   }
 }

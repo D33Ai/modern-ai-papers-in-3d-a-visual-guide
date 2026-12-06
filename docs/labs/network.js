@@ -19,62 +19,46 @@ const input = [[-3.85, 1.05, 0.08], [-3.85, -1.22, 0.25]]
 const hidden = [[-0.42, 1.05, -0.16], [-0.42, -1.22, 0.26]]
 const output = [3.56, 0.13, 0.06]
 
-function cable(a, b, bend) {
-  return Array.from({ length: 21 }, (_, i) => {
+function signal(scene, a, b, weight, value, color, time, phase) {
+  const thickness = 1.2 + 2.5 * weight
+  const path = Array.from({ length: 21 }, (_, i) => {
     const t = i / 20
     return [
       a[0] + (b[0] - a[0]) * t,
       a[1] + (b[1] - a[1]) * t,
-      a[2] + (b[2] - a[2]) * t + Math.sin(Math.PI * t) * bend
+      a[2] + (b[2] - a[2]) * t + Math.sin(Math.PI * t) * phase
     ]
   })
-}
-
-const paths = [
-  cable(input[0], hidden[0], .14), cable(input[1], hidden[0], -.55),
-  cable(input[0], hidden[1], .6), cable(input[1], hidden[1], -.12),
-  cable(hidden[0], output, .28), cable(hidden[1], output, -.24)
-]
-
-function onCable(path, progress) {
-  const tick = Math.max(0, Math.min(1, progress)) * 20
-  const i = Math.min(19, Math.floor(tick))
-  return path[i].map((v, j) => v + (path[i + 1][j] - v) * (tick - i))
-}
-
-function signal(scene, path, weight, value, color, progress) {
-  const thickness = 1.2 + 2.5 * weight
   if (weight === 0 || value === 0) {
     scene.line(path, muted, 1, { dashed: [3, 5], alpha: 0.76 })
     return
   }
   scene.line(path, color, thickness + 4, { alpha: 0.1 })
   scene.line(path, color, thickness, { alpha: 0.67 })
-  scene.line([path[12], path[14]], color, thickness, { arrowEnd: true, arrowSize: 6 })
-  if (progress >= 0 && progress <= 1) {
-    const head = onCable(path, progress)
-    scene.line([onCable(path, progress - .10), head], '#F6EEFF', thickness, {alpha:.9})
-    scene.sphere(head, .056 + .08 * Math.sqrt(Math.min(1, value * weight)), '#FFF1DF', {glow:4})
-  }
+  const along = point => path[Math.min(20, Math.floor(point * 20))]
+  scene.line([along(0.6), along(0.7)], color, thickness, { arrowEnd: true, arrowSize: 6 })
+  const u = ((time * 0.36 + Math.abs(phase)) % 1) * 20
+  const i = Math.min(19, Math.floor(u))
+  const p = path[i].map((v, k) => v + (path[i+1][k] - v) * (u - i))
+  scene.sphere(p, 0.036 + 0.057 * Math.sqrt(Math.min(1, value * weight)), '#F3F0FF')
 }
 
-const shells = new Map([...input, ...hidden, output].map(position => [
-  position, [0, Math.PI * .39].map(pitch =>
-    Array.from({ length: 25 }, (_, i) => {
-      const t = tau * i / 24, radius = .49
-      return [position[0] + radius * Math.cos(t),
+function neuron(scene, position, value, color, name, reading, compact) {
+  // The core grows with the value. Its wire shell marks a value of one.
+  const radius = 0.49
+  scene.sphere(position, 0.14 + 0.30 * Math.cbrt(Math.max(0, value)), value > 0 ? color : muted,
+    { glow: value > 0 ? 4 : 0 })
+  for (const pitch of [0, Math.PI * 0.39]) {
+    const ring = Array.from({ length: 33 }, (_, i) => {
+      const t = tau * i / 32
+      return [
+        position[0] + radius * Math.cos(t),
         position[1] + radius * Math.sin(t) * Math.sin(pitch),
-        position[2] + radius * Math.sin(t) * Math.cos(pitch)]
+        position[2] + radius * Math.sin(t) * Math.cos(pitch)
+      ]
     })
-  )
-]))
-
-function neuron(scene, position, value, color, name, reading, compact, pulse) {
-  const active = value > 0
-  const ink = active ? color : muted
-  scene.sphere(position, .14 + .30 * Math.cbrt(Math.max(0, value)), ink,
-    {glow:active ? 4 + pulse * 8 : 0})
-  for (const ring of shells.get(position)) scene.line(ring, ink, 1 + pulse * .7, {alpha: .47 + pulse * .43})
+    scene.line(ring, color, 1, { alpha: 0.62 })
+  }
   const size = compact ? 11 : 14
   scene.label([position[0], position[1] + 0.64, position[2]], name, {
     size, color: '#F0EDFF', weight: 600, background: '#262537'
@@ -119,21 +103,17 @@ export const network = {
     const { wave, smooth, push, ride, score } = predict(state)
     const w = Number(state.weight)
     const compact = scene.width < 520
-    // Both inputs arrive before the middle layer sends its computed response.
-    const cycle = (time * .34 + .15) % 1
-    const inbound = cycle / .41, outbound = (cycle - .51) / .39
-    const pulse = center => Math.max(0, 1 - Math.abs(cycle - center) / .12)
-    signal(scene, paths[0], 1, wave, purple, inbound)
-    signal(scene, paths[1], 1, smooth, purple, inbound)
-    signal(scene, paths[2], .5, wave, purple, inbound)
-    signal(scene, paths[3], 1, smooth, purple, inbound)
-    signal(scene, paths[4], w, push, amber, outbound)
-    signal(scene, paths[5], 1, ride, '#BBBBD0', outbound)
-    neuron(scene, input[0], wave, purple, 'Waves', Number(state.feet) + ' ft', compact, pulse(.05))
-    neuron(scene, input[1], smooth, purple, compact ? 'Smoothness' : 'Water smoothness', '0.50', compact, pulse(.05))
-    neuron(scene, hidden[0], push, amber, 'Extra push', push.toFixed(2), compact, pulse(.46))
-    neuron(scene, hidden[1], ride, amber, 'Base ride', ride.toFixed(2), compact, pulse(.46))
-    neuron(scene, output, score / 10, mint, 'Surf rating', score.toFixed(1) + ' / 10', compact, pulse(.94))
+    signal(scene, input[0], hidden[0], 1, wave, purple, time, 0.14)
+    signal(scene, input[1], hidden[0], 1, smooth, purple, time, -0.55)
+    signal(scene, input[0], hidden[1], 0.5, wave, purple, time, 0.6)
+    signal(scene, input[1], hidden[1], 1, smooth, purple, time, -0.12)
+    signal(scene, hidden[0], output, w, push, amber, time, 0.28)
+    signal(scene, hidden[1], output, 1, ride, '#BBBBD0', time, -0.24)
+    neuron(scene, input[0], wave, purple, 'Waves', Number(state.feet) + ' ft', compact)
+    neuron(scene, input[1], smooth, purple, compact ? 'Smoothness' : 'Water smoothness', '0.50', compact)
+    neuron(scene, hidden[0], push, amber, 'Extra push', push.toFixed(2), compact)
+    neuron(scene, hidden[1], ride, amber, 'Base ride', ride.toFixed(2), compact)
+    neuron(scene, output, score / 10, mint, 'Surf rating', score.toFixed(1) + ' / 10', compact)
     if (!compact) scene.label([1.51, 0.99, 0.2], 'Weight ' + w.toFixed(1) + '×', {size:12,color:'#FFD6B5',background:'#322A32'})
   }
 }

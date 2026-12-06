@@ -103,10 +103,10 @@ export const bert = {
   question: 'If the first two words stay the same, what can move the tallest bar?',
   answer: 'The ending. “Lit my desk” favors a lamp, while “lit the sky” favors the moon. Reading in both directions lets the same blank take different meanings.',
   sceneTitle: 'What fills the gap?',
-  legend: [['Visible words', lilac], ['Blank', coral], ['Best guess', mint], ['Before the clue', '#B8B6D1']],
+  legend: [['Visible words', lilac], ['Blank', coral], ['Best guess', mint]],
   guide: [
     { title: 'Cover the ending', body: 'Read “A bright ___.” The three bars are level because these first words fit every choice.', state: { context: 'left', ending: 'desk' } },
-    { title: 'Reveal the desk', body: 'Follow “lit my desk” back to the blank. The lamp now gets eight of ten votes. Its tower rises above the dashed mark that shows where all three started.', state: { context: 'both', ending: 'desk' } },
+    { title: 'Reveal the desk', body: 'The words “lit my desk” now reach the blank. The lamp’s bar rises to 80%.', state: { context: 'both', ending: 'desk' } },
     { title: 'Change one clue', body: 'Keep “A bright” and replace the desk with the sky. Watch the tall bar move to the moon.', state: { context: 'both', ending: 'sky' } }
   ],
   controls: [
@@ -125,19 +125,18 @@ export const bert = {
   },
   draw(scene, state, time) {
     const both = state.context === 'both';
-    const small = scene.width < 500;
     const ending = contexts[state.ending];
     const t = time * 0.47;
     const backZ = -1.46;
     const wordTiles = [
       { x: -3.22, w: 2.38, text: 'A bright', color: lilac },
-      { x: -0.15, w: 1.52, text: '[ ? ]', color: coral },
-      { x: 3.10, w: 2.64, text: both ? 'lit ' + ending.words : small ? 'hidden' : 'ending hidden', color: both ? lilac : inactive }
+      { x: -0.15, w: 1.52, text: '___', color: coral },
+      { x: 3.10, w: 2.64, text: both ? 'lit ' + ending.words : 'ending hidden', color: both ? lilac : inactive }
     ];
     wordTiles.forEach(({ x, w, text, color }, i) => {
       scene.box([x, 1.37, backZ], [w, 0.65, 0.5], i === 1 ? '#944C45' : i === 2 && !both ? '#333849' : '#544E78', { stroke: color });
       scene.box([x, 1.07, backZ + 0.25], [w, 0.062, 0.04], color);
-      scene.label([x, 1.42, backZ + 0.29], text, { ...labelStyle, size: small ? 11 : 14, color: i === 2 && !both ? '#B4B5C3' : softWhite });
+      scene.label([x, 1.42, backZ + 0.29], text, { ...labelStyle, size: i === 2 && !both ? 12 : 14, color: i === 2 && !both ? '#B4B5C3' : softWhite });
     });
     beam(scene, [-2.02, 1.5, backZ], [-0.93, 1.5, backZ], 0.30, lilac, t, true);
     beam(scene, [1.76, 1.5, backZ], [0.62, 1.5, backZ], 0.30, both ? lilac : inactive, t, both);
@@ -150,18 +149,14 @@ export const bert = {
       const rowColor = selected ? mint : '#929CBC';
       const fillHeight = totalHeight * share;
       const unit = totalHeight / 10;
-      const votePath = [[-0.15, 1.02, backZ], [-0.15, 0.40, backZ], [x, base+fillHeight, z-0.52]];
-      scene.line(votePath, selected ? '#77CCC0' : '#647086', 0.9+share*2.5);
-      pathPulse(scene,votePath,t+i*0.18,selected?mint:'#B6BBD5');
+      scene.line([[-0.15, 1.02, backZ], [-0.15, 0.40, backZ], [x, base, z - 0.52]], selected ? '#609B9F' : '#525D78', selected ? 1.5 : 1.0);
       scene.box([x, base - 0.05, z], [1.57, 0.12, 1.14], '#3E475F', { stroke: rowColor });
       for (let floor = 0; floor * unit < fillHeight - 1e-8; ++floor) {
         const size = Math.min(unit, fillHeight - floor * unit);
         scene.box([x, base + 0.015 + floor * unit + size / 2, z], [1.27, Math.max(0.014, size - 0.014), 0.83], rowColor, { edge: false });
       }
       wordObject(scene, candidates[i], x, base + fillHeight + 0.03, z, objectColor);
-      const tie = base+totalHeight/3;
-      scene.line([[x-0.75,tie,z+0.50],[x+0.75,tie,z+0.50]],'#B8B6D1',1.2,{dashed:[3,3],alpha:0.85});
-      scene.label([x, base - 0.23, z + 0.68], candidates[i] + (small?' ':' · ') + Math.round(share * 100) + '%', { ...labelStyle, color: selected ? '#ACF2E5' : ink, size: small?11:13 });
+      scene.label([x, base - 0.23, z + 0.68], candidates[i] + ' · ' + Math.round(share * 100) + '%', { ...labelStyle, color: selected ? '#ACF2E5' : ink, size: 13 });
     });
   }
 };
@@ -183,7 +178,7 @@ const maxLoss = fittedLoss(1e7, 1e8);
 const plotFloor = -1.80;
 function surfacePoint(nLog, dLog, lift = 0) {
   const loss = fittedLoss(10 ** nLog, 10 ** dLog);
-  return [(nLog - 8) * 3.15, -1.44 + 3.24 * (loss - minLoss) / (maxLoss - minLoss) + lift, (dLog - 9) * 2.12];
+  return [(nLog - 8) * 3.15, -1.44 + 3.24 * (loss - minLoss) / (maxLoss - minLoss) + lift, (9 - dLog) * 2.12];
 }
 
 function surfaceLine(axis, fixed) {
@@ -233,18 +228,18 @@ function scaleValues(state) {
 export const scaling = {
   id: 'scaling', short: 'Scaling', title: 'Scaling laws', year: 2020,
   paper: 'Scaling Laws for Neural Language Models', authors: 'Jared Kaplan et al.', arxiv: '2001.08361',
-  description: 'A bigger language model can make better guesses about the next word. So can more training text. This surface shows how much each change helped in the paper’s experiments.',
+  description: 'A bigger language model can make better guesses about the next word. So can more training text. Each height on this surface is an estimate from an equation the researchers fitted to their training runs.',
   experiment: 'Start with 100M tokens and slide model size to 1B. Keep that model and add more text. Which change takes the orange point farther downhill?',
   formula: 'L = [(Nᴄ / N)^(a / b) + Dᴄ / D]^b',
   formulaNote: 'N is model size and D is the amount of text. The other letters are constants fitted to training runs in Table 2. Loss measures how surprised the model was by the words that came next. A nat is the unit used here. Lower means better predictions.',
   question: 'If the model is already large, where might the next improvement come from?',
   answer: 'Follow the steepest downhill direction. With a large model and little text, the surface is almost flat as model size grows. More text still makes the loss drop.',
   sceneTitle: 'Find the downhill direction',
-  legend: [['Same model size', '#DBBBF8'], ['Your model', coral], ['Same dataset', mint]],
+  legend: [['Loss surface', lilac], ['Your model', coral], ['Same dataset', mint]],
   guide: [
     { title: 'Start small', body: 'The orange point starts near the high end of the surface. Its height is the prediction loss fitted in the paper.', state: { params: 7, tokens: 8 } },
     { title: 'Grow only the model', body: 'Make the model 100 times larger and keep the same small dataset. The green slice levels off near 3.48 nats.', state: { params: 9, tokens: 8 } },
-    { title: 'Give it more text', body: 'Follow the lilac line. The model stays the same size as its text supply grows 100 times larger. The orange point drops to about 2.42 nats.', state: { params: 9, tokens: 10 } }
+    { title: 'Give it more text', body: 'Keep the large model and give it 100 times as much text. The point falls to about 2.42 nats as the data limit eases.', state: { params: 9, tokens: 10 } }
   ],
   controls: [
     { key: 'params', label: 'Model parameters', type: 'range', min: 7, max: 9, step: 0.1, value: 8, format: magnitude },
@@ -262,7 +257,6 @@ export const scaling = {
   },
   draw(scene, state, time) {
     const n = Number(state.params), d = Number(state.tokens);
-    const small = scene.width < 500;
     scene.poly([[-3.15, plotFloor, -2.12], [3.15, plotFloor, -2.12], [3.15, plotFloor, 2.12], [-3.15, plotFloor, 2.12]], '#25283B', { edge: '#616278' });
     mesh.forEach(([corners, color]) => scene.poly(corners, color, { edge: false }));
     baseGrid.forEach(path => scene.line(path, '#B2A6DE', 0.68, { opacity: 0.49 }));
@@ -273,11 +267,6 @@ export const scaling = {
       scene.poly([a, b, [b[0], plotFloor,b[2]], [a[0], plotFloor,a[2]]], '#62D0C6', { opacity: 0.13, edge: false });
     }
     scene.line(slice, '#89E8DB', 3.0);
-    // The perpendicular slice varies data at the chosen model size.
-    scene.line(surfaceLine('d', n),'#DBBBF8',2.2);
-    const phase = (time*0.30)%1;
-    if (n>7) scene.sphere(surfacePoint(7+(n-7)*phase,d,0.088),0.065,mint,{glow:2});
-    if (d>8) scene.sphere(surfacePoint(n,8+(d-8)*phase,0.088),0.065,'#EBCFFF',{glow:2});
     const point = surfacePoint(n, d, 0.115);
     const foot = [point[0], plotFloor + 0.035, point[2]];
     scene.line([foot, point], coral, 1.45, { dashed: [3, 3] });
@@ -288,15 +277,15 @@ export const scaling = {
       return [point[0] + radius * Math.cos(angle), point[1] + 0.055, point[2] + radius * Math.sin(angle)];
     });
     scene.line(ring, coral, 1.45);
-    scene.label(point, fittedLoss(10 ** n, 10 ** d).toFixed(2) + ' nats', { ...labelStyle, leader: true, offsetY: -20, size: small?12:14, color: '#FFD8C7', background: '#3B2C37' });
+    scene.label(point, fittedLoss(10 ** n, 10 ** d).toFixed(2) + ' nats', { ...labelStyle, leader: true, offsetY: -23, size: 14, color: '#FFD8C7', background: '#3B2C37' });
     scene.line([[-3.24, plotFloor, 2.20], [3.42, plotFloor, 2.20]], '#C0B6DE', 1.5, { arrowEnd: true, arrowSize: 7 });
-    scene.line([[3.42, plotFloor, -2.35], [3.42, plotFloor, 2.20]], '#DBBBF8', 1.5, { arrowEnd: true, arrowSize: 7 });
+    scene.line([[3.42, plotFloor, 2.20], [3.42, plotFloor, -2.35]], '#C0B6DE', 1.5, { arrowEnd: true, arrowSize: 7 });
     for (const x of [-3.15, 0, 3.15]) scene.line([[x, plotFloor, 2.20], [x, plotFloor-0.07, 2.34]], '#DBD4FA', 1.25);
-    if (!small) scene.label([-2.76, plotFloor - 0.26, 2.34], '10M', { ...labelStyle, size: 12 });
+    scene.label([-2.76, plotFloor - 0.26, 2.34], '10M', { ...labelStyle, size: 12 });
     scene.label([0.05, plotFloor - 0.52, 2.31], 'Model size', { ...labelStyle, size: 12 });
-    if (!small) scene.label([3.3, plotFloor - 0.25, 2.31], '1B', { ...labelStyle, size: 12 });
-    scene.label([3.85, plotFloor - 0.07, -0.34], 'More text', { ...labelStyle, color: '#DBBBF8', size: 12 });
-    scene.label([-3.20, 2.18, -1.76], 'Higher loss', { ...labelStyle, size: 12 });
+    scene.label([3.3, plotFloor - 0.25, 2.31], '1B', { ...labelStyle, size: 12 });
+    scene.label([3.52, plotFloor + 0.10, -2.37], 'More text', { ...labelStyle, color: mint, size: 12 });
+    scene.label([-3.20, 2.18, 1.76], 'Higher loss', { ...labelStyle, size: 12 });
   }
 };
 
@@ -345,14 +334,14 @@ export const gpt3 = {
   description: 'Show someone “1 becomes 2” and they could infer “double it” or “add one.” More examples can reveal the intended rule. GPT-3 showed that examples in a prompt can guide a model with its trained weights held fixed.',
   experiment: 'Start with zero examples in set A. Add “1 → 2,” guess which gates will stay open, then add the second example.',
   formula: 'P(answer | examples, question)',
-  formulaNote: 'Read this as “the chance of an answer, given what is in the prompt.” Here each rule starts equally likely. A gate closes when its rule disagrees with an example.',
+  formulaNote: 'Read this as “the chance of an answer, given what is in the prompt.” We chose three possible rules so you can see what the examples tell you. Each starts equally likely. A gate closes when its rule disagrees with an example.',
   question: 'Why is “1 → 2” insufficient to decide what happens to 4?',
   answer: 'Doubling and adding one both turn 1 into 2. For 4 they give different answers, 8 and 5. A second example such as “3 → 6” distinguishes them.',
   sceneTitle: 'Which rule fits the prompt?',
   legend: [['Prompt', lilac], ['Rule fits', mint], ['Rule fails', '#73798C']],
   guide: [
     { title: 'Ask with no examples', body: 'The question is what to do with 4. All three gates are open, so 8, 5, and 16 are still possible.', state: { task: 'double', shots: 0 } },
-    { title: 'Leave two possibilities', body: 'Show “1 → 2.” The failed path stops at Square because 1 squared is 1. Follow the two green paths to see why the answer for 4 is still ambiguous.', state: { task: 'double', shots: 1 } },
+    { title: 'Leave two possibilities', body: 'Show “1 → 2.” Both doubling and adding one fit, but the square gate closes because 1 squared is 1.', state: { task: 'double', shots: 1 } },
     { title: 'Resolve the rule', body: 'Add “3 → 6.” Adding one would give 4, so only doubling survives and the answer for 4 is 8.', state: { task: 'double', shots: 2 } }
   ],
   controls: [
@@ -372,7 +361,6 @@ export const gpt3 = {
   },
   draw(scene, state, time) {
     const { remaining, examples } = demonstration(state);
-    const small = scene.width < 500;
     const source = [-2.23, -0.03, 0.02];
     scene.box([-3.45, 0, -0.07], [2.32, 2.31, 0.43], '#4C4769', { stroke: '#A399CB' });
     scene.box([-3.45, 1.02, 0.16], [2.32, 0.22, 0.05], '#8578BF', { edge: false });
@@ -396,13 +384,12 @@ export const gpt3 = {
       const after = [gate, [1.58, y, z], [2.53, y, z], [3.10, y, z]];
       scene.line(before, active ? '#83CCC4' : '#697486', active ? 1.95 : 1.1, { dashed: !active });
       scene.line(after, active ? mint : inactive, active ? 2.75 : 1.2, { dashed: !active, arrowEnd: active, arrowSize: 6 });
-      const progress = (time * 0.4) % 1;
-      if (progress < 0.48) pathPulse(scene,before,progress/0.48,active?softWhite:'#C7B7C1');
-      else if (active) pathPulse(scene,after,(progress-0.48)/0.52,softWhite);
+      if (active) {
+        const progress = (time * 0.4) % 1;
+        pathPulse(scene, progress < 0.48 ? before : after, progress < 0.48 ? progress / 0.48 : (progress - 0.48) / 0.52, softWhite);
+      }
       ruleGate(scene, gate, active);
-      const failed = examples.find(([x,result])=>rule.f(x)!==result);
-      const gateLabel = failed && !small ? rule.label+' · '+failed[0]+' → '+rule.f(failed[0]) : rule.label;
-      scene.label([0.33, y + 0.78, z], gateLabel, { ...labelStyle, color: active ? '#B4F8EA' : '#C4BAC4', size: small?11:13 });
+      scene.label([0.33, y + 0.78, z], rule.label, { ...labelStyle, color: active ? '#B4F8EA' : '#AAAAB9', size: 13 });
       scene.box(answer, [0.82, 0.65, 0.47], active ? '#945C50' : '#3B3D4D', { stroke: active ? coral : '#626475' });
       scene.label([3.58, y + 0.05, z + 0.26], String(rule.f(4)), { ...labelStyle, color: active ? '#FFF2DE' : '#A0A2B1', size: 15, weight: 700 });
     });
